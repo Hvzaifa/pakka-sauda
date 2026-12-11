@@ -48,3 +48,4 @@ next-env.d.ts
 
 # accidental browser-downloaded env copies
 *.download
+/pitch
