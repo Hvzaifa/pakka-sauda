@@ -1,0 +1,241 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Light mode only: no element ever gets .dark, so dark: utilities never apply. */
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  /* Pakka Sauda design tokens (light mode only). Components use these names, never raw hex. */
+  --color-page: var(--ps-page);
+  --color-surface: var(--ps-surface);
+  --color-subtle: var(--ps-subtle);
+  --color-line: var(--ps-line);
+  --color-line-strong: var(--ps-line-strong);
+  --color-ink: var(--ps-ink);
+  --color-ink-muted: var(--ps-ink-muted);
+  --color-brand: var(--ps-brand);
+  --color-brand-hover: var(--ps-brand-hover);
+  --color-brand-soft: var(--ps-brand-soft);
+  --color-attn: var(--ps-attn);
+  --color-attn-soft: var(--ps-attn-soft);
+  --color-success: var(--ps-success);
+  --color-success-soft: var(--ps-success-soft);
+  --color-danger: var(--ps-danger);
+  --color-danger-soft: var(--ps-danger-soft);
+  --color-warning: var(--ps-warning);
+  --color-warning-soft: var(--ps-warning-soft);
+  --color-info: var(--ps-info);
+  --color-info-soft: var(--ps-info-soft);
+  --color-earth: var(--ps-earth);
+  --color-earth-dark: var(--ps-earth-dark);
+  --color-earth-soft: var(--ps-earth-soft);
+  --shadow-card: 0 2px 4px rgba(31, 49, 37, 0.025), 0 12px 32px -16px rgba(31, 49, 37, 0.14);
+  --font-urdu: var(--font-nastaliq);
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-geist-mono);
+  --font-heading: var(--font-sans);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --ps-page: #f8f7f2;
+  --ps-surface: #ffffff;
+  --ps-subtle: #f1f2eb;
+  --ps-line: #e3e6db;
+  --ps-line-strong: #c6cebf;
+  --ps-ink: #21392b;
+  --ps-ink-muted: #637063;
+  --ps-brand: #2d603e;
+  --ps-brand-hover: #224b30;
+  --ps-brand-soft: #eaf0e3;
+  --ps-attn: #b45309;
+  --ps-attn-soft: #fef3c7;
+  --ps-success: #15803d;
+  --ps-success-soft: #dcfce7;
+  --ps-danger: #b91c1c;
+  --ps-danger-soft: #fee2e2;
+  --ps-warning: #b45309;
+  --ps-warning-soft: #fef3c7;
+  --ps-info: #1d4ed8;
+  --ps-info-soft: #dbeafe;
+  --ps-earth: #c9a57c;
+  --ps-earth-dark: #8a6a48;
+  --ps-earth-soft: #f2ebdd;
+
+  /* shadcn tokens mapped onto the Pakka Sauda palette */
+  --background: var(--ps-page);
+  --foreground: var(--ps-ink);
+  --card: var(--ps-surface);
+  --card-foreground: var(--ps-ink);
+  --popover: var(--ps-surface);
+  --popover-foreground: var(--ps-ink);
+  --primary: var(--ps-brand);
+  --primary-foreground: #ffffff;
+  --secondary: var(--ps-subtle);
+  --secondary-foreground: var(--ps-ink);
+  --muted: var(--ps-subtle);
+  --muted-foreground: var(--ps-ink-muted);
+  --accent: var(--ps-subtle);
+  --accent-foreground: var(--ps-ink);
+  --destructive: var(--ps-danger);
+  --border: var(--ps-line);
+  --input: var(--ps-line-strong);
+  --ring: var(--ps-brand);
+  --chart-1: var(--ps-brand);
+  --chart-2: #4d7c5f;
+  --chart-3: #86a893;
+  --chart-4: var(--ps-attn);
+  --chart-5: var(--ps-line-strong);
+  --radius: 0.75rem;
+  --sidebar: var(--ps-surface);
+  --sidebar-foreground: var(--ps-ink);
+  --sidebar-primary: var(--ps-brand);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--ps-subtle);
+  --sidebar-accent-foreground: var(--ps-ink);
+  --sidebar-border: var(--ps-line);
+  --sidebar-ring: var(--ps-brand);
+}
+
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  html {
+    @apply font-sans;
+  }
+  body {
+    -webkit-font-smoothing: antialiased;
+    font-feature-settings: 'cv11', 'ss01';
+  }
+  :focus-visible {
+    outline: 2px solid var(--ps-brand);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--ps-brand-soft);
+    color: var(--ps-brand);
+  }
+  button:not(:disabled), summary, select {
+    cursor: pointer;
+  }
+}
+
+.landing-page {
+  background: radial-gradient(ellipse at 95% 5%, var(--ps-brand-soft), transparent 42%), var(--ps-page);
+}
+.hero-title {
+  font-weight: 650;
+}
+.primary-link {
+  box-shadow: 0 8px 20px -10px var(--ps-brand);
+}
+.primary-link:hover {
+  transform: translateY(-2px);
+}
+.role-card {
+  transition: border-color 180ms ease, box-shadow 180ms ease;
+}
+.role-card:hover {
+  border-color: var(--ps-line-strong);
+  box-shadow: 0 14px 32px -20px rgba(31, 49, 37, 0.3);
+}
+.skip-link {
+  position: fixed;
+  top: 8px;
+  left: 8px;
+  z-index: 100;
+  padding: 12px 20px;
+  border-radius: 12px;
+  background: var(--ps-brand);
+  color: white;
+  transform: translateY(-150%);
+}
+.skip-link:focus {
+  transform: translateY(0);
+}
+.dashboard-sidebar {
+  background: linear-gradient(180deg, var(--ps-surface) 60%, var(--ps-brand-soft));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Audio pill waveform while a prompt is playing */
+@keyframes ps-wave {
+  0%, 100% { transform: scaleY(0.35); }
+  50% { transform: scaleY(1); }
+}
+.ps-wave > span {
+  display: inline-block;
+  width: 3px;
+  height: 14px;
+  border-radius: 2px;
+  background: currentColor;
+  animation: ps-wave 900ms ease-in-out infinite;
+  transform-origin: center;
+}
+.ps-wave > span:nth-child(2) { animation-delay: 150ms; }
+.ps-wave > span:nth-child(3) { animation-delay: 300ms; }
+.ps-wave > span:nth-child(4) { animation-delay: 450ms; }
+
+/* Farmer screens: Urdu in Nastaliq, but every left-to-right number span uses the Latin UI font. */
+[lang='ur'] [dir='ltr'] {
+  direction: ltr;
+  unicode-bidi: isolate;
+  font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  line-height: 1.2;
+}
+
+.pb-safe {
+  padding-bottom: max(1rem, env(safe-area-inset-bottom));
+}
