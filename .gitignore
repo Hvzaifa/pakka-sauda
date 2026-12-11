@@ -37,6 +37,7 @@ yarn-error.log*
 # agent files
 AGENTS.md 
 CLAUDE.md
+/.kiro
 
 # vercel
 .vercel
