@@ -1,7 +1,7 @@
 // Pakka Sauda: open listings in the market: a table on desktop, cards on mobile. Owner: Workstream D.
 import Link from 'next/link';
 import { ArrowRight, MapPin, Sprout } from 'lucide-react';
-import { PotatoArt } from '@/components/farmer/PotatoArt';
+import { CropArt } from '@/components/farmer/CropArt';
 import { Avatar } from '@/components/design/Avatar';
 import { num, th } from '@/components/design/DataTable';
 import { Pill, type Tone } from '@/components/design/Pill';
@@ -21,8 +21,8 @@ export function ListingCard({ listing: l }: { listing: ListingView }) {
   return (
     <Link href={`/market/${l.id}`} className="group flex min-w-0 flex-col gap-4 overflow-hidden rounded-2xl border border-line bg-surface p-5 shadow-card transition-all hover:border-brand/30 hover:shadow-lg">
       <div className="-mx-5 -mt-5 flex items-center justify-between border-b border-line bg-earth-soft/60 px-5 py-4">
-        <div className="flex flex-col gap-2"><span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-brand"><Sprout className="size-3.5" aria-hidden /> Open harvest</span><span className="text-xl font-semibold tracking-tight text-ink">Potatoes</span><span className="text-xs text-ink-muted">Declared by farmer</span></div>
-        <PotatoArt kind={l.expected_grade} className="size-20 rounded-2xl" />
+        <div className="flex flex-col gap-2"><span className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wider text-brand"><Sprout className="size-3.5" aria-hidden /> Open harvest</span><span className="text-xl font-semibold tracking-tight text-ink">{l.crop_info.name_en}</span><span className="text-xs text-ink-muted">Declared by farmer</span></div>
+        <CropArt crop={l.crop} icon={l.crop_info.icon} grade={l.expected_grade} className="size-20 rounded-2xl" />
       </div>
       <div className="flex items-center gap-3">
         <Avatar name={l.farmer.name} size="sm" />
@@ -83,7 +83,9 @@ export function ListingsTable({ listings }: { listings: ListingView[] }) {
                 <Avatar name={l.farmer.name} size="sm" />
                 <div className="flex flex-col">
                   <span className="font-medium text-ink">{l.farmer.name}</span>
-                  <span className="text-xs text-ink-muted">{l.district} · declared by farmer</span>
+                  <span className="text-xs text-ink-muted">
+                    {l.crop_info.name_en} · {l.district} · declared by farmer
+                  </span>
                 </div>
               </div>
             </TableCell>

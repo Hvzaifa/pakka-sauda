@@ -7,8 +7,9 @@ import { Card } from '@/components/design/Card';
 import { PageHeader } from '@/components/design/PageHeader';
 import { Stepper } from '@/components/design/Stepper';
 import { StatusPill } from '@/components/design/StatusPill';
+import { GradeGuide } from '@/components/buyer/GradeGuide';
 import { formatKg, formatRs } from '@/lib/format';
-import { getEvidence, getSauda, getSaudaEvents } from '@/lib/queries';
+import { getEvidence, getGradingForListing, getSauda, getSaudaEvents } from '@/lib/queries';
 import { STATUS_LABEL } from '@/lib/sauda-machine';
 import { requireUser } from '@/lib/session';
 
@@ -17,7 +18,7 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
   await requireUser('admin');
   const sauda = /^[0-9a-f-]{36}$/i.test(id) ? await getSauda(id) : null;
   if (!sauda) notFound();
-  const [events, evidence] = await Promise.all([getSaudaEvents(sauda.id), getEvidence(sauda.id)]);
+  const [events, evidence, grading] = await Promise.all([getSaudaEvents(sauda.id), getEvidence(sauda.id), getGradingForListing(sauda.listing)]);
 
   return (
     <>
@@ -30,6 +31,7 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
           </span>
         }
         description={[
+          sauda.listing.crop_info.name_en,
           sauda.weighed_kg != null ? formatKg(sauda.weighed_kg) : null,
           sauda.delivered_grade ? `recorded grade ${sauda.delivered_grade}` : null,
           sauda.final_amount != null ? formatRs(sauda.final_amount) : null,
@@ -42,6 +44,12 @@ export default async function DisputePage({ params }: { params: Promise<{ id: st
           <Stepper status={sauda.status} />
         </Card>
         <EvidenceCompare sauda={sauda} evidence={evidence} />
+        <GradeGuide
+          grading={grading}
+          cropName={sauda.listing.crop_info.name_en}
+          declared={sauda.listing.quality_values}
+          suggested={sauda.listing.suggested_grade}
+        />
         <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-2">
           {sauda.status === 'disputed' ? (
             <RulingForm sauda={sauda} />

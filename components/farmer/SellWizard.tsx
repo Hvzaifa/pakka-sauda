@@ -10,8 +10,10 @@ import { playUrl, schedule } from '@/components/voice/player';
 import { SpeakButton } from '@/components/voice/SpeakButton';
 import { useOnline } from '@/components/voice/useOnline';
 import { VoiceNumberInput } from '@/components/voice/VoiceNumberInput';
+import { pickReference } from '@/lib/crops';
 import { estimateToRange, mannToKg, perMannToPerKg } from '@/lib/format';
-import type { Grade, ReferencePrice } from '@/lib/types';
+import { gradeMeaningUr } from '@/lib/grading';
+import type { Crop, Grade, Grading, QualityValues, ReferencePrice } from '@/lib/types';
 import { CLIPS, clipUrl, type ClipId } from '@/lib/voice/clips';
 import { readBackListing, type ReadyWhen } from '@/lib/voice/phrases';
 import { ActionBar, BigButton } from './BigButton';
@@ -36,14 +38,16 @@ const CLIP: Record<Step, ClipId> = {
 };
 
 interface SellState {
+  crop: string | null; // a crops.id
   qtyValue: number | null; // in `unit`
   unit: 'kg' | 'mann';
   ready: ReadyWhen | null;
   expectedGrade: Grade | null;
   minPricePerMann: number | null;
   transcripts: string[];
-  qualityText?: string | null; // the farmer's own words about his potatoes (F5)
-  suggestedGrade?: Grade | null; // keyword suggestion from qualityText; he confirms or changes it
+  qualityText?: string | null; // the farmer's own words about his crop's quality (F5)
+  qualityValues?: QualityValues | null; // attribute values read from qualityText (the crop's profile)
+  suggestedGrade?: Grade | null; // engine suggestion from qualityValues; he confirms or changes it
 }
 
 /** Local calendar date + n days as YYYY-MM-DD. */
@@ -55,9 +59,20 @@ function isoPlus(days: number): string {
 const READY_DAYS: Record<ReadyWhen, [number, number]> = { this_week: [0, 6], next_week: [7, 13], two_weeks: [14, 20] };
 
 const DRAFT_KEY = 'ps_sell_draft';
-const EMPTY: SellState = { qtyValue: null, unit: 'mann', ready: null, expectedGrade: null, minPricePerMann: null, transcripts: [], qualityText: null, suggestedGrade: null };
+const EMPTY: SellState = {
+  crop: null, qtyValue: null, unit: 'mann', ready: null, expectedGrade: null, minPricePerMann: null, transcripts: [], qualityText: null,
+  qualityValues: null, suggestedGrade: null,
+};
 
-export function SellWizard({ referencePrices }: { referencePrices: ReferencePrice[] }) {
+export function SellWizard({
+  crops,
+  gradings,
+  referencePrices,
+}: {
+  crops: Crop[]; // active catalogue crops
+  gradings: Record<string, Grading>; // current grading profile per crop id
+  referencePrices: ReferencePrice[];
+}) {
   const [step, setStep] = useState<Step>('crop');
   const [s, setS] = useState<SellState>(EMPTY);
   const [busy, setBusy] = useState(false);
@@ -69,14 +84,17 @@ export function SellWizard({ referencePrices }: { referencePrices: ReferencePric
     try {
       const raw = localStorage.getItem(DRAFT_KEY);
       if (raw) {
-        const d = JSON.parse(raw) as { step?: Step; s?: SellState };
-        if (d.s) setS({ ...EMPTY, ...d.s });
-        if (d.step && d.step !== 'done') setStep(d.step);
+        const d = JSON.parse(raw) as { step?: Step; s?: Partial<SellState> };
+        const crop = typeof d.s?.crop === 'string' && crops.some((c) => c.id === d.s?.crop) ? d.s.crop : null;
+        // A draft for a crop that is no longer offered, or saved before crops were selectable: ask the crop again.
+        if (d.s) setS({ ...EMPTY, ...d.s, crop, ...(crop ? {} : { qualityText: null, qualityValues: null, suggestedGrade: null }) });
+        if (d.step && d.step !== 'done') setStep(crop ? d.step : 'crop');
       }
     } catch {
       /* no storage: start fresh */
     }
     setRestored(true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- restore once on mount; the catalogue is fixed per page load
   }, []);
   useEffect(() => {
     if (!restored) return;
@@ -94,24 +112,29 @@ export function SellWizard({ referencePrices }: { referencePrices: ReferencePric
   const addTranscript = (t?: string) => (t ? s.transcripts.concat(t) : s.transcripts);
 
   const estimateKg = s.qtyValue == null ? 0 : s.unit === 'mann' ? mannToKg(s.qtyValue) : s.qtyValue;
-  const lahore = referencePrices.find((r) => r.market === 'Lahore') ?? referencePrices[0];
+  const reference = pickReference(referencePrices, s.crop);
+  const crop = crops.find((c) => c.id === s.crop) ?? null;
+  const grading = s.crop ? (gradings[s.crop] ?? null) : null;
   const idx = STEPS.indexOf(step);
   const go = (to: Step) => setStep(to);
   const next = () => go(STEPS[Math.min(idx + 1, STEPS.length - 1)]);
   const back = () => go(STEPS[Math.max(idx - 1, 0)]);
 
   const canNext =
+    (step === 'crop' && s.crop != null) ||
     (step === 'qty' && estimateKg > 0) ||
     (step === 'ready' && s.ready != null) ||
     (step === 'quality' && s.expectedGrade != null) ||
     (step === 'price' && (s.minPricePerMann ?? 0) > 0);
 
   async function publish() {
-    if (!s.ready || !s.expectedGrade || !s.minPricePerMann || estimateKg <= 0) return;
+    if (!s.crop || !s.ready || !s.expectedGrade || !s.minPricePerMann || estimateKg <= 0) return;
     setBusy(true);
     const range = estimateToRange(estimateKg);
     const [from, to] = READY_DAYS[s.ready];
     const res = await createListing({
+      crop: s.crop,
+      qualityValues: s.qualityValues && Object.keys(s.qualityValues).length > 0 ? s.qualityValues : undefined,
       qtyLowKg: range.low,
       qtyHighKg: range.high,
       expectedGrade: s.expectedGrade,
@@ -143,7 +166,10 @@ export function SellWizard({ referencePrices }: { referencePrices: ReferencePric
     );
   }
 
-  const readBack = step === 'review' && s.ready && s.minPricePerMann ? readBackListing({ estimateKg, ready: s.ready, minPricePerMann: s.minPricePerMann }) : null;
+  const readBack =
+    step === 'review' && crop && s.ready && s.minPricePerMann
+      ? readBackListing({ estimateKg, ready: s.ready, minPricePerMann: s.minPricePerMann, cropUr: crop.name_ur })
+      : null;
 
   return (
     <div className="flex min-h-[calc(100dvh-4rem)] flex-col">
@@ -156,9 +182,13 @@ export function SellWizard({ referencePrices }: { referencePrices: ReferencePric
 
         {step === 'crop' ? (
           <CropStep
-            onPotato={(t) => {
-              if (t) update({ transcripts: addTranscript(`فصل: ${t}`) });
-              next();
+            crops={crops}
+            value={s.crop}
+            onPick={(picked, t) => {
+              // A different crop has a different profile: his earlier quality answers no longer apply.
+              const reset = picked === s.crop ? {} : { qualityText: null, qualityValues: null, suggestedGrade: null, expectedGrade: null };
+              update({ crop: picked, ...reset, transcripts: t ? addTranscript(`فصل: ${t}`) : s.transcripts });
+              go('qty');
             }}
           />
         ) : null}
@@ -189,10 +219,12 @@ export function SellWizard({ referencePrices }: { referencePrices: ReferencePric
 
         {step === 'quality' ? (
           <QualityStep
+            grading={grading}
             description={s.qualityText ?? null}
+            values={s.qualityValues ?? {}}
             suggested={s.suggestedGrade ?? null}
             value={s.expectedGrade}
-            onDescribe={(text, g) => update({ qualityText: text, suggestedGrade: g, expectedGrade: null })}
+            onDescribe={(text, values, g) => update({ qualityText: text, qualityValues: values, suggestedGrade: g, expectedGrade: null })}
             onPick={(g) => {
               update({ expectedGrade: g });
               go('price');
@@ -202,13 +234,15 @@ export function SellWizard({ referencePrices }: { referencePrices: ReferencePric
 
         {step === 'price' ? (
           <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <RefPriceCard refPrice={lahore} />
-              <div className="flex items-center gap-3 px-1">
-                <p className="flex-1 text-base leading-[1.9] text-ink-muted">{CLIPS.price_reference.ur}</p>
-                <AudioPrompt clip="price_reference" autoPlay />
+            {reference ? (
+              <div className="flex flex-col gap-2">
+                <RefPriceCard refPrice={reference} />
+                <div className="flex items-center gap-3 px-1">
+                  <p className="flex-1 text-base leading-[1.9] text-ink-muted">{CLIPS.price_reference.ur}</p>
+                  <AudioPrompt clip="price_reference" autoPlay />
+                </div>
               </div>
-            </div>
+            ) : null}
             <VoiceNumberInput
               field="price"
               unit="mann"
@@ -218,16 +252,18 @@ export function SellWizard({ referencePrices }: { referencePrices: ReferencePric
           </div>
         ) : null}
 
-        {step === 'review' && readBack && s.ready && s.expectedGrade && s.minPricePerMann ? (
+        {step === 'review' && readBack && crop && s.ready && s.expectedGrade && s.minPricePerMann ? (
           <div className="flex flex-col gap-4">
             <div className="flex items-start gap-3 rounded-2xl border border-attn/30 bg-attn-soft p-4">
               <p className="flex-1 text-xl font-semibold leading-[2] text-ink">{readBack}</p>
               <SpeakButton autoPlay text={readBack} />
             </div>
             <ListingSummary
+              crop={crop}
               estimateKg={estimateKg}
               ready={s.ready}
               expectedGrade={s.expectedGrade}
+              gradeMeaning={gradeMeaningUr(grading, s.expectedGrade)}
               minPricePerMann={s.minPricePerMann}
               qualityText={s.qualityText ?? null}
             />
@@ -242,7 +278,7 @@ export function SellWizard({ referencePrices }: { referencePrices: ReferencePric
             <BigButton variant="go" icon={<Check strokeWidth={2.5} aria-hidden />} busy={busy} disabled={!online} onClick={publish}>
               ٹھیک ہے
             </BigButton>
-            <BigButton variant="plain" icon={<Pencil strokeWidth={1.75} aria-hidden />} disabled={busy} onClick={() => go('qty')}>
+            <BigButton variant="plain" icon={<Pencil strokeWidth={1.75} aria-hidden />} disabled={busy} onClick={() => go('crop')}>
               بدلیں
             </BigButton>
           </>
@@ -259,7 +295,7 @@ export function SellWizard({ referencePrices }: { referencePrices: ReferencePric
                 <ArrowRight className="size-6" strokeWidth={1.75} aria-hidden />
               </Link>
             )}
-            {step !== 'crop' ? (
+            {step !== 'crop' || s.crop ? (
               <BigButton variant="go" disabled={!canNext} onClick={next} aria-label="آگے / Next" icon={<Check strokeWidth={2.5} aria-hidden />} />
             ) : null}
           </div>

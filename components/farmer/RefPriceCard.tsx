@@ -1,4 +1,5 @@
-// Pakka Sauda: F6 reference price card (Lahore, per mann, with source and date). Owner: Workstream B.
+// Pakka Sauda: F6 reference price card for the chosen crop (per mann, with source and date). Owner: Workstream B.
+// The caller picks the row with pickReference (lib/crops.ts); nothing renders when no rate is on file.
 import { LineChart } from 'lucide-react';
 import { formatDate, formatRsPK, perKgToPerMann } from '@/lib/format';
 import type { ReferencePrice } from '@/lib/types';
@@ -13,7 +14,8 @@ export function RefPriceCard({ refPrice }: { refPrice: ReferencePrice | undefine
       </span>
       <div className="flex flex-1 flex-col">
         <span dir="ltr" className="flex flex-wrap items-center justify-end gap-2 text-xs text-ink-muted">
-          {illustrative ? 'AMIS' : refPrice.source} {refPrice.market} · {formatDate(refPrice.source_date)}
+          {illustrative ? null : `${refPrice.source} · `}
+          {refPrice.market} · {formatDate(refPrice.source_date)}
           {illustrative ? <span className="rounded-full bg-attn-soft px-2 py-0.5 font-medium text-attn">ILLUSTRATIVE</span> : null}
         </span>
         <span className="text-2xl font-semibold text-ink">

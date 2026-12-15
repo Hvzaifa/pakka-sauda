@@ -28,7 +28,9 @@ export function ListingFacts({ listing: l }: { listing: ListingView }) {
                 </Pill>
               ) : null}
             </span>
-            <span className="text-[13px] text-ink-muted">Potato · {l.district}</span>
+            <span className="text-[13px] text-ink-muted">
+              {l.crop_info.name_en} · {l.district}
+            </span>
           </div>
         </div>
         <div className="flex flex-col gap-1 rounded-lg bg-subtle p-4">

@@ -23,19 +23,19 @@ begin
     ('00000000-0000-4000-8000-000000000203', 'wholesaler', 'Kashif',      'کاشف',      '0300-0000203', 'Lahore', 'Pak Agro Buyers',   false),
     ('00000000-0000-4000-8000-000000000301', 'admin',      'Reviewer',    'جائزہ کار',  null,           null,     null,                true);
 
-  insert into listings (id, farmer_id, qty_low_kg, qty_high_kg, expected_grade, min_price_per_kg,
+  insert into listings (id, farmer_id, crop, qty_low_kg, qty_high_kg, expected_grade, min_price_per_kg,
                         ready_from, ready_to, district, status, created_at) values
-    -- Rashid: already collected, used for the dispute scene
-    ('00000000-0000-4000-8000-000000001001', '00000000-0000-4000-8000-000000000101', 8000, 9000, 'A', 38,
+    -- Rashid: potatoes, already collected, used for the dispute scene
+    ('00000000-0000-4000-8000-000000001001', '00000000-0000-4000-8000-000000000101', 'potato', 8000, 9000, 'A', 38,
      current_date - 6, current_date - 1, 'Okara', 'sold', now() - interval '8 days'),
-    -- Naseem: open, one pending bid
-    ('00000000-0000-4000-8000-000000001002', '00000000-0000-4000-8000-000000000102', 6000, 7000, 'A', 36,
+    -- Naseem: onions, open, one pending bid
+    ('00000000-0000-4000-8000-000000001002', '00000000-0000-4000-8000-000000000102', 'onion', 6000, 7000, 'A', 55,
      current_date + 3, current_date + 7, 'Okara', 'open', now() - interval '1 day'),
-    -- Naseem: settled last week (gives the admin tiles and history real numbers)
-    ('00000000-0000-4000-8000-000000001003', '00000000-0000-4000-8000-000000000102', 5000, 5500, 'A', 37,
+    -- Naseem: potatoes, settled last week (gives the admin tiles and history real numbers)
+    ('00000000-0000-4000-8000-000000001003', '00000000-0000-4000-8000-000000000102', 'potato', 5000, 5500, 'A', 37,
      current_date - 12, current_date - 8, 'Okara', 'sold', now() - interval '14 days'),
-    -- Akram: open, one pending bid
-    ('00000000-0000-4000-8000-000000001004', '00000000-0000-4000-8000-000000000103', 12000, 14000, 'B', 33,
+    -- Akram: wheat, open, one pending bid
+    ('00000000-0000-4000-8000-000000001004', '00000000-0000-4000-8000-000000000103', 'wheat', 12000, 14000, 'B', 110,
      current_date + 7, current_date + 14, 'Okara', 'open', now() - interval '2 hours');
 
   insert into bids (id, listing_id, wholesaler_id, price_a, price_b, price_c, collection_date, loading_paid_by,
@@ -45,11 +45,11 @@ begin
     ('00000000-0000-4000-8000-000000002002', '00000000-0000-4000-8000-000000001001', '00000000-0000-4000-8000-000000000202',
      44, 40, 32, current_date - 1, 'buyer', null, 'rejected', now() - interval '7 days'),
     ('00000000-0000-4000-8000-000000002003', '00000000-0000-4000-8000-000000001002', '00000000-0000-4000-8000-000000000202',
-     42, 37, null, current_date + 5, 'buyer', 'Can collect on day 5', 'pending', now() - interval '20 hours'),
+     62, 55, null, current_date + 5, 'buyer', 'Can collect on day 5', 'pending', now() - interval '20 hours'),
     ('00000000-0000-4000-8000-000000002004', '00000000-0000-4000-8000-000000001003', '00000000-0000-4000-8000-000000000202',
      44, 38, null, current_date - 8, 'buyer', null, 'accepted', now() - interval '13 days'),
     ('00000000-0000-4000-8000-000000002005', '00000000-0000-4000-8000-000000001004', '00000000-0000-4000-8000-000000000201',
-     40, 36, 28, current_date + 10, 'farmer', null, 'pending', now() - interval '1 hour');
+     125, 115, 100, current_date + 10, 'farmer', null, 'pending', now() - interval '1 hour');
 
   -- Dispute scene: buyer recorded 8,000 kg as grade C (Rs 30/kg). Farmer will dispute; the reviewer rules B (Rs 39/kg).
   -- token = 10% x mid-range 8,500 kg x Rs 45 (expected grade A) = 38,250

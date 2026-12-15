@@ -6,8 +6,9 @@ import { confirmBalanceReceived } from '@/app/actions/saudas';
 import { DemoBadge } from '@/components/shared/DemoBadge';
 import { AudioPrompt } from '@/components/voice/AudioPrompt';
 import { SpeakButton } from '@/components/voice/SpeakButton';
+import { gradeMeaningUr } from '@/lib/grading';
 import { settle } from '@/lib/settle';
-import type { SaudaView } from '@/lib/types';
+import type { Grading, SaudaView } from '@/lib/types';
 import { askBalance } from '@/lib/voice/phrases';
 import { ActionBar, BigButton } from './BigButton';
 import { GradeCard } from './GradeCard';
@@ -15,7 +16,7 @@ import { MoneyBig } from './MoneyBig';
 import { PromptHeading } from './PromptHeading';
 import { useFarmerAction } from './useFarmerAction';
 
-export function BalancePanel({ sauda }: { sauda: SaudaView }) {
+export function BalancePanel({ sauda, grading }: { sauda: SaudaView; grading: Grading | null }) {
   const { busy, act } = useFarmerAction();
   const [closed, setClosed] = useState(false);
   const grade = sauda.resolved_grade ?? sauda.delivered_grade;
@@ -32,7 +33,7 @@ export function BalancePanel({ sauda }: { sauda: SaudaView }) {
         <SpeakButton autoPlay text={ask} />
         <AudioPrompt clip="balance_ask" />
       </div>
-      <GradeCard grade={grade} />
+      <GradeCard grade={grade} crop={sauda.listing.crop_info} meaning={gradeMeaningUr(grading, grade)} />
       <div className="flex flex-col items-center gap-2 rounded-2xl border border-line bg-surface p-5 shadow-card">
         <span className="text-lg text-ink-muted">باقی</span>
         <MoneyBig amount={r.balanceAtLoading} />

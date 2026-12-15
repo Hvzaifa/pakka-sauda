@@ -54,7 +54,9 @@ export function BidsTable({ bids, saudaByBid }: { bids: BidView[]; saudaByBid: R
                   <span className="font-medium tabular-nums text-ink">
                     {formatKg(b.listing.qty_low_kg)} – {formatKg(b.listing.qty_high_kg)}
                   </span>
-                  <span className="text-xs text-ink-muted">Potato · {b.listing.district}</span>
+                  <span className="text-xs text-ink-muted">
+                    {b.listing.crop_info.name_en} · {b.listing.district}
+                  </span>
                 </Link>
               </TableCell>
               <TableCell className={num}>

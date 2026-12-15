@@ -13,9 +13,10 @@ export const GRADE_UR: Record<Grade, string> = { A: 'اے', B: 'بی', C: 'سی'
 export type ReadyWhen = 'this_week' | 'next_week' | 'two_weeks';
 export const READY_UR: Record<ReadyWhen, string> = { this_week: 'اس ہفتے', next_week: 'اگلے ہفتے', two_weeks: 'دو ہفتے میں' };
 
-export function readBackListing(a: { estimateKg: number; ready: ReadyWhen; minPricePerMann: number }): string {
+/** cropUr: the crop's Urdu name from lib/crops.ts (cropNameUr). Optional so older callers keep working. */
+export function readBackListing(a: { estimateKg: number; ready: ReadyWhen; minPricePerMann: number; cropUr?: string }): string {
   return (
-    `آپ تقریباً ${n(a.estimateKg)} کلو آلو، ${READY_UR[a.ready]}، ` +
+    `آپ تقریباً ${n(a.estimateKg)} کلو ${a.cropUr ?? 'فصل'}، ${READY_UR[a.ready]}، ` +
     `کم از کم ${n(a.minPricePerMann)} روپے فی من کے حساب سے بیچنا چاہتے ہیں۔ کیا یہ ٹھیک ہے؟`
   );
 }
@@ -69,5 +70,5 @@ export function askBalance(balance: number): string {
 
 /** F5 read-back of the farmer's own quality description and the grade it SUGGESTS (he confirms or changes it). */
 export function readBackQuality(a: { grade: Grade; description: string }): string {
-  return `آپ نے بتایا: ${a.description}۔ اس حساب سے آپ کے آلو گریڈ ${GRADE_UR[a.grade]} لگتے ہیں۔ کیا یہ ٹھیک ہے؟`;
+  return `آپ نے بتایا: ${a.description}۔ اس حساب سے آپ کی فصل گریڈ ${GRADE_UR[a.grade]} لگتی ہے۔ کیا یہ ٹھیک ہے؟`;
 }

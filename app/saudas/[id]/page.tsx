@@ -1,5 +1,6 @@
 // Pakka Sauda: wholesaler sauda detail: status, lifecycle, settlement, terms, timeline. Party check, else 404. Owner: D.
 import { notFound } from 'next/navigation';
+import { GradeGuide } from '@/components/buyer/GradeGuide';
 import { SaudaActions } from '@/components/buyer/SaudaActions';
 import { SaudaTermsCard } from '@/components/buyer/SaudaTermsCard';
 import { SettlementBreakdown } from '@/components/buyer/SettlementBreakdown';
@@ -9,7 +10,7 @@ import { PageHeader } from '@/components/design/PageHeader';
 import { Stepper } from '@/components/design/Stepper';
 import { StatusPill } from '@/components/design/StatusPill';
 import { formatRs } from '@/lib/format';
-import { getSauda, getSaudaEvents } from '@/lib/queries';
+import { getGradingForListing, getSauda, getSaudaEvents } from '@/lib/queries';
 import { requireUser } from '@/lib/session';
 import { settle } from '@/lib/settle';
 import { AutoRefresh } from '@/components/shared/AutoRefresh';
@@ -19,7 +20,7 @@ export default async function SaudaDetailPage({ params }: { params: Promise<{ id
   const user = await requireUser('wholesaler');
   const sauda = /^[0-9a-f-]{36}$/i.test(id) ? await getSauda(id) : null;
   if (!sauda || sauda.wholesaler_id !== user.id) notFound();
-  const events = await getSaudaEvents(sauda.id);
+  const [events, grading] = await Promise.all([getSaudaEvents(sauda.id), getGradingForListing(sauda.listing)]);
   const grade = sauda.resolved_grade ?? sauda.delivered_grade;
   const r = sauda.weighed_kg != null && grade ? settle(sauda.terms, sauda.weighed_kg, grade) : null;
 
@@ -45,6 +46,12 @@ export default async function SaudaDetailPage({ params }: { params: Promise<{ id
             <SaudaActions sauda={sauda} />
             {r ? <SettlementBreakdown r={r} /> : null}
             <SaudaTermsCard sauda={sauda} />
+            <GradeGuide
+              grading={grading}
+              cropName={sauda.listing.crop_info.name_en}
+              declared={sauda.listing.quality_values}
+              suggested={sauda.listing.suggested_grade}
+            />
           </div>
           <div className="min-w-0 lg:sticky lg:top-24">
             <Timeline events={events} sauda={sauda} />

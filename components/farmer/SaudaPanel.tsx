@@ -2,7 +2,8 @@
 // Pakka Sauda: F9-F11 status panel for the farmer; switches on the sauda status. Owner: Workstream B.
 import { CircleCheck, Hourglass, Scale } from 'lucide-react';
 import { DemoBadge } from '@/components/shared/DemoBadge';
-import type { SaudaView } from '@/lib/types';
+import { gradeMeaningUr } from '@/lib/grading';
+import type { Grading, SaudaView } from '@/lib/types';
 import { BalancePanel } from './BalancePanel';
 import { CodeBox } from './CodeBox';
 import { CollectionReview } from './CollectionReview';
@@ -10,7 +11,9 @@ import { GradeCard } from './GradeCard';
 import { PromptHeading } from './PromptHeading';
 import { CancelledPanel, SettledPanel } from './SettledPanel';
 
-export function SaudaPanel({ sauda }: { sauda: SaudaView }) {
+/** grading: the profile version the listing was graded against (getGradingForListing); null = crop has none. */
+export function SaudaPanel({ sauda, grading }: { sauda: SaudaView; grading: Grading | null }) {
+  const crop = sauda.listing.crop_info;
   switch (sauda.status) {
     case 'token_due':
       return (
@@ -40,7 +43,7 @@ export function SaudaPanel({ sauda }: { sauda: SaudaView }) {
         </div>
       );
     case 'collected':
-      return <CollectionReview sauda={sauda} />;
+      return <CollectionReview sauda={sauda} grading={grading} />;
     case 'disputed':
       return (
         <div className="flex flex-col gap-4 rounded-2xl border border-line bg-surface p-4 shadow-card">
@@ -48,11 +51,15 @@ export function SaudaPanel({ sauda }: { sauda: SaudaView }) {
           <div className="grid grid-cols-1 gap-3">
             <div className="flex flex-col gap-2">
               <span className="text-lg font-semibold text-ink">آپ</span>
-              {sauda.farmer_claimed_grade ? <GradeCard grade={sauda.farmer_claimed_grade} /> : null}
+              {sauda.farmer_claimed_grade ? (
+                <GradeCard grade={sauda.farmer_claimed_grade} crop={crop} meaning={gradeMeaningUr(grading, sauda.farmer_claimed_grade)} />
+              ) : null}
             </div>
             <div className="flex flex-col gap-2">
               <span className="text-lg font-semibold text-ink-muted">خریدار</span>
-              {sauda.delivered_grade ? <GradeCard grade={sauda.delivered_grade} /> : null}
+              {sauda.delivered_grade ? (
+                <GradeCard grade={sauda.delivered_grade} crop={crop} meaning={gradeMeaningUr(grading, sauda.delivered_grade)} />
+              ) : null}
             </div>
           </div>
           <div className="flex items-center gap-3 rounded-xl bg-brand-soft p-4 text-brand">
@@ -62,9 +69,9 @@ export function SaudaPanel({ sauda }: { sauda: SaudaView }) {
         </div>
       );
     case 'agreed':
-      return <BalancePanel sauda={sauda} />;
+      return <BalancePanel sauda={sauda} grading={grading} />;
     case 'settled':
-      return <SettledPanel sauda={sauda} />;
+      return <SettledPanel sauda={sauda} grading={grading} />;
     case 'cancelled':
       return <CancelledPanel sauda={sauda} />;
   }

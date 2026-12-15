@@ -6,7 +6,8 @@ import { farmerConfirm } from '@/app/actions/saudas';
 import { SpeakButton } from '@/components/voice/SpeakButton';
 import { formatRsPK, kgToMann } from '@/lib/format';
 import { settle } from '@/lib/settle';
-import type { SaudaView } from '@/lib/types';
+import { gradeMeaningUr } from '@/lib/grading';
+import type { Grading, SaudaView } from '@/lib/types';
 import { explainCollection } from '@/lib/voice/phrases';
 import { ActionBar, BigButton } from './BigButton';
 import { DisputeSheet } from './DisputeSheet';
@@ -15,7 +16,7 @@ import { MoneyBig } from './MoneyBig';
 import { PromptHeading } from './PromptHeading';
 import { useFarmerAction } from './useFarmerAction';
 
-export function CollectionReview({ sauda }: { sauda: SaudaView }) {
+export function CollectionReview({ sauda, grading }: { sauda: SaudaView; grading: Grading | null }) {
   const { busy, act } = useFarmerAction();
   const [disputing, setDisputing] = useState(false);
   if (sauda.weighed_kg == null || sauda.delivered_grade == null) return null;
@@ -53,7 +54,7 @@ export function CollectionReview({ sauda }: { sauda: SaudaView }) {
           </span>
         </div>
         <div className="p-3">
-          <GradeCard grade={grade} />
+          <GradeCard grade={grade} crop={sauda.listing.crop_info} meaning={gradeMeaningUr(grading, grade)} />
         </div>
         {r.outcome === 'payable' ? (
           <div className="flex flex-col gap-2 border-t border-line p-4">
@@ -92,7 +93,7 @@ export function CollectionReview({ sauda }: { sauda: SaudaView }) {
         </BigButton>
       </ActionBar>
 
-      <DisputeSheet open={disputing} saudaId={sauda.id} onClose={() => setDisputing(false)} />
+      <DisputeSheet open={disputing} saudaId={sauda.id} crop={sauda.listing.crop_info} grading={grading} onClose={() => setDisputing(false)} />
     </div>
   );
 }

@@ -2,12 +2,13 @@
 // Pakka Sauda: F11b settled summary and the cancelled screen. Owner: Workstream B.
 import { Ban, CircleCheck } from 'lucide-react';
 import { formatRsPK, kgToMann } from '@/lib/format';
-import type { CancelReason, SaudaView } from '@/lib/types';
+import { gradeMeaningUr } from '@/lib/grading';
+import type { CancelReason, Grading, SaudaView } from '@/lib/types';
 import { urduDate } from '@/lib/voice/urdu-number';
 import { GradeCard } from './GradeCard';
 import { PromptHeading } from './PromptHeading';
 
-export function SettledPanel({ sauda }: { sauda: SaudaView }) {
+export function SettledPanel({ sauda, grading }: { sauda: SaudaView; grading: Grading | null }) {
   const grade = sauda.resolved_grade ?? sauda.delivered_grade;
   return (
     <div className="flex flex-col gap-4">
@@ -39,7 +40,7 @@ export function SettledPanel({ sauda }: { sauda: SaudaView }) {
         ) : null}
         {grade ? (
           <div className="p-3">
-            <GradeCard grade={grade} />
+            <GradeCard grade={grade} crop={sauda.listing.crop_info} meaning={gradeMeaningUr(grading, grade)} />
           </div>
         ) : null}
         {sauda.settled_at ? <div className="p-4 text-lg text-ink-muted">{urduDate(sauda.settled_at)}</div> : null}

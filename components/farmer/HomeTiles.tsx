@@ -1,7 +1,6 @@
 // Pakka Sauda: the three home actions (sell, offers, my deals). Owner: Workstream B.
 import Link from 'next/link';
-import { Bell, ChevronLeft, Handshake } from 'lucide-react';
-import { PotatoArt } from './PotatoArt';
+import { Bell, ChevronLeft, Handshake, Wheat } from 'lucide-react';
 
 function Count({ n, tone }: { n: number; tone: 'attn' | 'brand' | 'muted' }) {
   const cls = { attn: 'bg-attn text-white', brand: 'bg-brand text-white', muted: 'bg-subtle text-ink-muted' }[tone];
@@ -19,7 +18,9 @@ export function HomeTiles({ offers, saudas, needsAction = false }: { offers: num
         href="/f/sell"
         className="flex min-h-32 items-center gap-4 rounded-3xl border border-brand/20 bg-brand p-5 text-white shadow-card transition-colors duration-150 hover:bg-brand-hover active:scale-[0.99]"
       >
-        <PotatoArt kind="crop" className="size-20 shrink-0 rounded-xl" />
+        <span className="flex size-20 shrink-0 items-center justify-center rounded-xl bg-white/15">
+          <Wheat className="size-12" strokeWidth={1.5} aria-hidden />
+        </span>
         <span className="flex-1 text-[28px] font-bold leading-[1.9]">فصل بیچیں</span>
         <ChevronLeft className="size-7 shrink-0 opacity-80" strokeWidth={1.5} aria-hidden />
       </Link>

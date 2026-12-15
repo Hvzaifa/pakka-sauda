@@ -47,6 +47,7 @@ export default async function MySaudasPage() {
             <TableHeader>
               <TableRow>
                 <TableHead className={th}>Farmer</TableHead>
+                <TableHead className={th}>Crop</TableHead>
                 <TableHead className={th}>Quantity</TableHead>
                 <TableHead className={`${th} text-right`}>A / B / C</TableHead>
                 <TableHead className={th}>Progress</TableHead>
@@ -65,6 +66,7 @@ export default async function MySaudasPage() {
                       </span>
                     </Link>
                   </TableCell>
+                  <TableCell className="text-ink">{s.listing.crop_info.name_en}</TableCell>
                   <TableCell className="tabular-nums text-ink">
                     {formatKg(s.terms.qty_low_kg)} – {formatKg(s.terms.qty_high_kg)}
                   </TableCell>

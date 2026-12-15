@@ -6,11 +6,12 @@ import { RefPriceStrip } from '@/components/buyer/RefPriceStrip';
 import { EmptyState } from '@/components/design/EmptyState';
 import { PageHeader } from '@/components/design/PageHeader';
 import { AutoRefresh } from '@/components/shared/AutoRefresh';
-import { getOpenListings, getReferencePrices } from '@/lib/queries';
+import { latestReferencePrices } from '@/lib/crops';
+import { getCrops, getOpenListings, getReferencePrices } from '@/lib/queries';
 import { requireUser } from '@/lib/session';
 import type { Grade } from '@/lib/types';
 
-type SP = Promise<{ district?: string; grade?: string; readyBy?: string }>;
+type SP = Promise<{ crop?: string; district?: string; grade?: string; readyBy?: string }>;
 
 const control =
   'h-11 min-w-0 w-full rounded-xl border border-line-strong bg-surface px-3 text-sm text-ink transition-colors focus-visible:border-brand focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand/20';
@@ -21,23 +22,48 @@ export default async function MarketPage({ searchParams }: { searchParams: SP })
   const grade = sp.grade === 'A' || sp.grade === 'B' || sp.grade === 'C' ? (sp.grade as Grade) : undefined;
   const readyBy = sp.readyBy && /^\d{4}-\d{2}-\d{2}$/.test(sp.readyBy) ? sp.readyBy : undefined;
   const district = sp.district || undefined;
-  const [listings, prices] = await Promise.all([getOpenListings({ district, grade, readyBy }), getReferencePrices()]);
-  const filtered = Boolean(district || grade || readyBy);
+  const crops = await getCrops();
+  const crop = sp.crop && crops.some((c) => c.id === sp.crop) ? sp.crop : undefined;
+  const filtered = Boolean(crop || district || grade || readyBy);
+  const [listings, allOpen, allPrices] = await Promise.all([
+    getOpenListings({ crop, district, grade, readyBy }),
+    filtered ? getOpenListings() : null,
+    getReferencePrices(crop),
+  ]);
+  const open = allOpen ?? listings;
+  const districts = [...new Set(open.map((l) => l.district))].sort();
+  // Rates for the filtered crop, else for every crop on the market right now.
+  const prices = latestReferencePrices(allPrices, crop ? [crop] : [...new Set(listings.map((l) => l.crop))]);
 
   return (
     <>
       <AutoRefresh />
-      <PageHeader title="Market" description="Open potato listings declared by farmers. Bid a price for each grade." />
+      <PageHeader title="Market" description="Open crop listings declared by farmers. Bid a price for each grade." />
       <div className="flex flex-col gap-4">
         <section className="mb-2 flex items-center gap-5 rounded-2xl border border-brand/15 bg-brand-soft px-5 py-6 sm:px-7"><span className="hidden size-14 shrink-0 items-center justify-center rounded-2xl bg-surface text-brand sm:flex"><Sprout className="size-7" aria-hidden /></span><div><p className="text-xs font-semibold uppercase tracking-wider text-brand">From the field, to your business</p><h2 className="mt-2 text-xl font-semibold tracking-tight text-ink sm:text-2xl">Your next harvest starts here.</h2><p className="mt-2 text-sm leading-relaxed text-ink-muted">Browse available crops and agree on a price for every grade before collection.</p></div></section>
-        <RefPriceStrip prices={prices} />
+        <RefPriceStrip prices={prices} crops={crops} />
 
         <form method="get" className="flex flex-wrap items-end gap-3 rounded-2xl border border-line bg-surface p-5 shadow-card">
+          <label className="flex min-w-0 flex-1 basis-36 flex-col gap-2 text-xs font-medium text-ink-muted">
+            Crop
+            <select name="crop" defaultValue={crop ?? ''} className={control}>
+              <option value="">All crops</option>
+              {crops.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name_en}
+                </option>
+              ))}
+            </select>
+          </label>
           <label className="flex min-w-0 flex-1 basis-36 flex-col gap-2 text-xs font-medium text-ink-muted">
             District
             <select name="district" defaultValue={district ?? ''} className={control}>
               <option value="">All districts</option>
-              <option value="Okara">Okara</option>
+              {districts.map((d) => (
+                <option key={d} value={d}>
+                  {d}
+                </option>
+              ))}
             </select>
           </label>
           <label className="flex min-w-0 flex-1 basis-36 flex-col gap-2 text-xs font-medium text-ink-muted">

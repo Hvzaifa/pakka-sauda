@@ -3,7 +3,15 @@
 // resolveDispute (A2.5), setVerified (A3.4), resetDemo (A3.5).
 import { revalidatePath } from 'next/cache';
 import { db } from '@/lib/db';
-import { IdSchema, ResolveDisputeSchema, type ResolveDisputeInput } from '@/lib/schemas';
+import { PRICE_UNITS, toPerKg } from '@/lib/format';
+import { getCrops } from '@/lib/queries';
+import {
+  AddReferencePriceSchema,
+  IdSchema,
+  ResolveDisputeSchema,
+  type AddReferencePriceInput,
+  type ResolveDisputeInput,
+} from '@/lib/schemas';
 import { requireUser } from '@/lib/session';
 import { settle } from '@/lib/settle';
 import { applyCancel, applyTransition, loadSauda } from '@/lib/transition';
@@ -58,6 +66,32 @@ export async function setVerified(profileId: string, verified: boolean): Promise
     if (!data || data.length === 0) throw new Error('UNKNOWN_USER');
     revalidatePath('/', 'layout');
     return null;
+  });
+}
+
+/** Reviewer records an official rate (e.g. AMIS Punjab) exactly as published, with its source and date.
+ *  It becomes the reference shown to farmers and buyers for that crop. Older rows are kept as history. */
+export async function addReferencePrice(input: AddReferencePriceInput): Promise<ActionResult<{ id: number }>> {
+  return run(async () => {
+    await requireUser('admin');
+    const v = AddReferencePriceSchema.parse(input);
+    if (!(await getCrops()).some((c) => c.id === v.crop)) throw new Error('UNKNOWN_CROP');
+    const { data, error } = await db()
+      .from('reference_prices')
+      .insert({
+        crop: v.crop,
+        market: v.market,
+        price_per_kg: toPerKg(v.sourcePrice, v.sourceUnit),
+        source: v.source,
+        source_price: v.sourcePrice,
+        source_unit: PRICE_UNITS[v.sourceUnit].label,
+        source_date: v.sourceDate,
+      })
+      .select('id')
+      .single();
+    if (error) throw new Error(`DB_ERROR:${error.message}`);
+    revalidatePath('/', 'layout');
+    return { id: data.id as number };
   });
 }
 

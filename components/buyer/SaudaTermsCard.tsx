@@ -27,6 +27,7 @@ export function SaudaTermsCard({ sauda }: { sauda: SaudaView }) {
         <KeyValueList
           items={[
             { label: 'Farmer', value: `${sauda.farmer.name} · ${sauda.listing.district}` },
+            { label: 'Crop', value: sauda.listing.crop_info.name_en },
             { label: 'Quantity', value: `${formatKg(t.qty_low_kg)} – ${formatKg(t.qty_high_kg)}`, numeric: true },
             { label: 'Expected grade', value: <GradeBadge grade={t.expected_grade} /> },
             { label: 'Collection date', value: formatDate(t.collection_date) },

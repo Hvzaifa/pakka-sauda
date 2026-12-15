@@ -1,6 +1,6 @@
 // Pakka Sauda: F1 farmer home. Owner: Workstream B.
 import { HomeTiles } from '@/components/farmer/HomeTiles';
-import { PotatoArt } from '@/components/farmer/PotatoArt';
+import { CropArt } from '@/components/farmer/CropArt';
 import { PromptHeading } from '@/components/farmer/PromptHeading';
 import { AutoRefresh } from '@/components/shared/AutoRefresh';
 import { formatKg, kgToMann } from '@/lib/format';
@@ -34,8 +34,9 @@ export default async function FarmerHome() {
           <section className="flex flex-col gap-3 pt-2">
             {open.map((l) => (
               <div key={l.id} className="flex items-center gap-4 rounded-2xl border border-line bg-surface p-3 shadow-card">
-                <PotatoArt kind={l.expected_grade} className="size-16 shrink-0 rounded-xl" />
+                <CropArt crop={l.crop} icon={l.crop_info.icon} grade={l.expected_grade} className="size-16 shrink-0 rounded-xl" />
                 <span className="flex flex-1 flex-col">
+                  <span className="text-lg font-semibold leading-[1.9] text-ink">{l.crop_info.name_ur}</span>
                   <span dir="ltr" className="text-right text-xl font-semibold tabular-nums text-ink">
                     {formatKg(l.qty_low_kg)} – {formatKg(l.qty_high_kg)}
                   </span>

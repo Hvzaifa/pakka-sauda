@@ -1,6 +1,7 @@
 // Pakka Sauda: F9 frozen deal terms for the farmer: ladder per mann, range, date, loading, token. Owner: B.
 import { CalendarDays, Store, Truck } from 'lucide-react';
 import { DemoBadge } from '@/components/shared/DemoBadge';
+import { CropArt } from './CropArt';
 import { SpeakButton } from '@/components/voice/SpeakButton';
 import { formatRsPK, kgToMann, perKgToPerMann } from '@/lib/format';
 import type { Grade, SaudaView } from '@/lib/types';
@@ -16,10 +17,14 @@ export function SaudaTerms({ sauda }: { sauda: SaudaView }) {
   return (
     <section className="flex flex-col overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
       <header className="flex items-center gap-3 border-b border-line p-4">
-        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
-          <Store className="size-5" strokeWidth={1.5} aria-hidden />
+        <CropArt crop={sauda.listing.crop} icon={sauda.listing.crop_info.icon} grade={t.expected_grade} className="size-12 shrink-0 rounded-xl" />
+        <span className="flex min-w-0 flex-1 flex-col">
+          <span className="text-xl font-semibold leading-[1.9] text-ink">{sauda.listing.crop_info.name_ur}</span>
+          <span className="flex items-center gap-2 text-base leading-[1.9] text-ink-muted">
+            <Store className="size-4 shrink-0" strokeWidth={1.5} aria-hidden />
+            {buyerNameUr} صاحب
+          </span>
         </span>
-        <span className="flex-1 text-xl font-semibold leading-[1.9] text-ink">{buyerNameUr} صاحب</span>
         <SpeakButton text={explainSauda({ buyerNameUr, collectionDate: t.collection_date, tokenAmount: t.token_amount })} />
       </header>
       <div className="flex flex-col gap-4 p-4">

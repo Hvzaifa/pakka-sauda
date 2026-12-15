@@ -1,5 +1,5 @@
 // Pakka Sauda: reviewer (admin) layout. Owner: Workstream D.
-import { AlertTriangle, LayoutDashboard, Users } from 'lucide-react';
+import { AlertTriangle, ClipboardCheck, LayoutDashboard, LineChart, Users } from 'lucide-react';
 import { redirect } from 'next/navigation';
 import { ResetDemoButton } from '@/components/admin/ResetDemoButton';
 import { AppShell } from '@/components/design/AppShell';
@@ -10,6 +10,8 @@ const NAV = [
   { href: '/admin', label: 'Overview', icon: <LayoutDashboard strokeWidth={1.5} />, exact: true },
   { href: '/admin/disputes', label: 'Disputes', icon: <AlertTriangle strokeWidth={1.5} /> },
   { href: '/admin/users', label: 'Users', icon: <Users strokeWidth={1.5} /> },
+  { href: '/admin/prices', label: 'Reference prices', icon: <LineChart strokeWidth={1.5} /> },
+  { href: '/admin/grading', label: 'Crops & grading', icon: <ClipboardCheck strokeWidth={1.5} /> },
 ];
 
 export default async function AdminLayout({ children }: { children: React.ReactNode }) {

@@ -1,20 +1,31 @@
 'use client';
-// Pakka Sauda: F7 read-back card: range in kg and mann, ready, grade, minimum per mann. Owner: Workstream B.
+// Pakka Sauda: F7 read-back card: crop, range in kg and mann, ready, grade, minimum per mann. Owner: Workstream B.
 import { estimateToRange, formatRsPK, kgToMann } from '@/lib/format';
-import type { Grade } from '@/lib/types';
+import type { CropLite, Grade } from '@/lib/types';
 import { READY_UR, type ReadyWhen } from '@/lib/voice/phrases';
-import { GRADE_LABEL_UR } from './GradeCard';
+import { CropArt } from './CropArt';
 
 const READY_ICON: Record<ReadyWhen, string> = { this_week: '/img/week-this.svg', next_week: '/img/week-next.svg', two_weeks: '/img/week-two.svg' };
 
 const LETTER: Record<Grade, string> = { A: 'bg-success-soft text-success', B: 'bg-warning-soft text-warning', C: 'bg-danger-soft text-danger' };
 
-export function ListingSummary(a: { estimateKg: number; ready: ReadyWhen; expectedGrade: Grade; minPricePerMann: number; qualityText?: string | null }) {
+export function ListingSummary(a: {
+  crop: CropLite;
+  estimateKg: number;
+  ready: ReadyWhen;
+  expectedGrade: Grade;
+  gradeMeaning?: string; // gradeMeaningUr(grading, expectedGrade), from the crop's profile
+  minPricePerMann: number;
+  qualityText?: string | null;
+}) {
   const r = estimateToRange(a.estimateKg);
   return (
     <div className="flex flex-col divide-y divide-line overflow-hidden rounded-2xl border border-line bg-surface shadow-card">
       <div className="flex items-center gap-4 p-4">
-        <span className="text-3xl font-bold text-ink">آلو</span>
+        <span className="flex flex-col items-center gap-1">
+          <CropArt crop={a.crop.id} icon={a.crop.icon} className="size-14 rounded-xl" />
+          <span className="text-2xl font-bold leading-[1.9] text-ink">{a.crop.name_ur}</span>
+        </span>
         <div className="flex flex-col">
           <span className="text-2xl font-semibold text-ink">
             <span dir="ltr" className="tabular-nums">
@@ -42,7 +53,7 @@ export function ListingSummary(a: { estimateKg: number; ready: ReadyWhen; expect
           <span dir="ltr" className={`rounded-md px-2 py-0.5 text-xl font-bold ${LETTER[a.expectedGrade]}`}>
             {a.expectedGrade}
           </span>
-          <span className="text-lg leading-[1.9] text-ink">{GRADE_LABEL_UR[a.expectedGrade]}</span>
+          {a.gradeMeaning ? <span className="text-lg leading-[1.9] text-ink">{a.gradeMeaning}</span> : null}
         </div>
         {a.qualityText ? <p className="text-lg leading-[1.9] text-ink-muted">“{a.qualityText}”</p> : null}
       </div>

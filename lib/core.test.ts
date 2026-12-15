@@ -4,10 +4,12 @@ import { bidPreview, settle, tokenAmount } from './settle';
 import { compareNet, mandiNetPerKg } from './net';
 import { assertCancel, assertTransition, statusAfterGrade, tokenDestination } from './sauda-machine';
 import { validateBid } from './rules';
-import { estimateToRange, perKgToPerMann, perMannToPerKg } from './format';
-import { CreateListingSchema, PlaceBidSchema } from './schemas';
+import { estimateToRange, perKgToPerMann, perMannToPerKg, toPerKg } from './format';
+import { AddReferencePriceSchema, CreateListingSchema, PlaceBidSchema } from './schemas';
+import { cropLite, latestReferencePrices, pickReference } from './crops';
+import { crops } from './fixtures';
 import { saudas, bids, listings } from './fixtures';
-import type { SaudaTerms } from './types';
+import type { ReferencePrice, SaudaTerms } from './types';
 
 const terms: SaudaTerms = {
   price: { A: 45, B: 39, C: null },
@@ -136,12 +138,70 @@ describe('format and schemas', () => {
     ).toBe(true);
     expect(
       CreateListingSchema.safeParse({
-        qtyLowKg: 11000, qtyHighKg: 9000, expectedGrade: 'A', minPricePerKg: 38, readyFrom: '2026-10-12', readyTo: '2026-10-18',
+        crop: 'potato', qtyLowKg: 11000, qtyHighKg: 9000, expectedGrade: 'A', minPricePerKg: 38, readyFrom: '2026-10-12', readyTo: '2026-10-18',
       }).success,
     ).toBe(false);
+  });
+  it('listings need a crop id slug (the action checks it is in the catalogue)', () => {
+    const good = { qtyLowKg: 9000, qtyHighKg: 11000, expectedGrade: 'A', minPricePerKg: 110, readyFrom: '2026-10-12', readyTo: '2026-10-18' };
+    expect(CreateListingSchema.safeParse({ ...good, crop: 'wheat' }).success).toBe(true);
+    expect(CreateListingSchema.safeParse({ ...good, crop: 'sweet_potato' }).success).toBe(true);
+    expect(CreateListingSchema.safeParse({ ...good, crop: 'banana-bread' }).success).toBe(false);
+    expect(CreateListingSchema.safeParse(good).success).toBe(false);
+    expect(CreateListingSchema.safeParse({ ...good, crop: 'wheat', qualityValues: { moisture_pct: 12, grain_size: 'bold' } }).success).toBe(true);
   });
   it('fixtures agree with each other', () => {
     expect(bids.every((b) => b.listing.id === b.listing_id)).toBe(true);
     expect(saudas[1].final_amount).toBe(5200 * 44);
+  });
+});
+
+describe('reference prices', () => {
+  const row = (x: Partial<ReferencePrice> & Pick<ReferencePrice, 'id' | 'crop'>): ReferencePrice => ({
+    market: 'Lahore', price_per_kg: 50, source: 'ILLUSTRATIVE', source_price: null, source_unit: 'x', source_date: '2026-12-01', ...x,
+  });
+
+  it('converts published units to rupees per kg', () => {
+    expect(toPerKg(4000, 'per_100kg')).toBe(40);
+    expect(toPerKg(1600, 'per_40kg')).toBe(40);
+    expect(toPerKg(45, 'per_kg')).toBe(45);
+    expect(toPerKg(4950, 'per_40kg')).toBe(123.75);
+  });
+
+  it('picks a sourced rate over ILLUSTRATIVE, then the newest, for the right crop only', () => {
+    const prices = [
+      row({ id: 1, crop: 'wheat', price_per_kg: 120, source_date: '2026-12-09' }),
+      row({ id: 2, crop: 'wheat', price_per_kg: 118, source: 'AMIS Punjab', source_date: '2026-12-01' }),
+      row({ id: 3, crop: 'wheat', price_per_kg: 121, source: 'AMIS Punjab', source_date: '2026-12-05' }),
+      row({ id: 4, crop: 'potato', price_per_kg: 50, source: 'AMIS Punjab', source_date: '2026-12-09' }),
+    ];
+    expect(pickReference(prices, 'wheat')?.id).toBe(3);
+    expect(pickReference(prices, 'onion')).toBeUndefined();
+    expect(pickReference(prices, null)).toBeUndefined();
+  });
+
+  it('keeps only the current row per crop and market', () => {
+    const prices = [
+      row({ id: 1, crop: 'wheat', source_date: '2026-12-01' }),
+      row({ id: 2, crop: 'wheat', source_date: '2026-12-05', source: 'AMIS Punjab' }),
+      row({ id: 3, crop: 'wheat', market: 'Multan' }),
+      row({ id: 4, crop: 'potato' }),
+    ];
+    expect(latestReferencePrices(prices).map((p) => p.id).sort()).toEqual([2, 3, 4]);
+    expect(latestReferencePrices(prices, ['potato']).map((p) => p.id)).toEqual([4]);
+  });
+
+  it('admin rates must name a real source', () => {
+    const v = { crop: 'wheat', market: 'Lahore', sourcePrice: 4950, sourceUnit: 'per_40kg', source: 'AMIS Punjab', sourceDate: '2026-12-01' };
+    expect(AddReferencePriceSchema.safeParse(v).success).toBe(true);
+    expect(AddReferencePriceSchema.safeParse({ ...v, source: 'illustrative' }).success).toBe(false);
+    expect(AddReferencePriceSchema.safeParse({ ...v, sourceUnit: 'per_ton' }).success).toBe(false);
+  });
+
+  it('every seeded crop has an Urdu name and a unique id; unknown ids still display', () => {
+    expect(new Set(crops.map((c) => c.id)).size).toBe(crops.length);
+    expect(crops.every((c) => c.name_ur.length > 0 && c.keywords.length > 0)).toBe(true);
+    expect(cropLite(crops, 'wheat').name_ur).toBe('گندم');
+    expect(cropLite(crops, 'sweet_potato')).toEqual({ id: 'sweet_potato', name_en: 'Sweet potato', name_ur: 'فصل', icon: null });
   });
 });

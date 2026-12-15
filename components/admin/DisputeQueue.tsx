@@ -22,7 +22,7 @@ export function DisputeQueue({ disputes }: { disputes: SaudaView[] }) {
                 {d.farmer.name} ↔ {d.buyer.business_name ?? d.buyer.name}
               </span>
               <span className="text-xs tabular-nums text-ink-muted">
-                {d.weighed_kg != null ? formatKg(d.weighed_kg) : ''} · buyer says {d.delivered_grade}, farmer says {d.farmer_claimed_grade}
+                {d.listing.crop_info.name_en} · {d.weighed_kg != null ? formatKg(d.weighed_kg) : ''} · buyer says {d.delivered_grade}, farmer says {d.farmer_claimed_grade}
                 {d.final_amount != null ? ` · recorded ${formatRs(d.final_amount)}` : ''}
               </span>
             </div>

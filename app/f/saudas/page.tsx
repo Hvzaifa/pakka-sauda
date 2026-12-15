@@ -1,7 +1,8 @@
 // Pakka Sauda: farmer's sauda list. Owner: Workstream B.
 import Link from 'next/link';
-import { ChevronLeft, Inbox, Store } from 'lucide-react';
+import { ChevronLeft, Inbox } from 'lucide-react';
 import { StatusPill } from '@/components/design/StatusPill';
+import { CropArt } from '@/components/farmer/CropArt';
 import { ScreenTitle } from '@/components/farmer/ScreenTitle';
 import { AutoRefresh } from '@/components/shared/AutoRefresh';
 import { formatRsPK, kgToMann } from '@/lib/format';
@@ -32,11 +33,10 @@ export default async function FarmerSaudasPage() {
             href={`/f/saudas/${s.id}`}
             className={`flex items-center gap-3 rounded-2xl border bg-surface p-4 shadow-card transition-colors active:scale-[0.99] ${needs(s.status) === 0 ? 'border-brand ring-2 ring-brand/20' : 'border-line'}`}
           >
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-full bg-brand-soft text-brand">
-              <Store className="size-6" strokeWidth={1.5} aria-hidden />
-            </span>
+            <CropArt crop={s.listing.crop} icon={s.listing.crop_info.icon} grade={s.terms.expected_grade} className="size-14 shrink-0 rounded-xl" />
             <span className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="truncate text-xl font-semibold leading-[1.9] text-ink">{s.buyer.name_ur ?? s.buyer.name} صاحب</span>
+              <span className="truncate text-xl font-semibold leading-[1.9] text-ink">{s.listing.crop_info.name_ur}</span>
+              <span className="truncate text-base leading-[1.9] text-ink-muted">{s.buyer.name_ur ?? s.buyer.name} صاحب</span>
               <StatusPill kind="sauda" status={s.status} lang="ur" />
             </span>
             <span className="flex flex-col items-end">
@@ -66,7 +66,9 @@ export default async function FarmerSaudasPage() {
           </div>
           {settled.map((s) => (
             <Link key={s.id} href={`/f/saudas/${s.id}`} className="flex items-center justify-between rounded-2xl border border-line bg-surface p-4 shadow-card">
-              <span className="text-lg text-ink">{s.buyer.name_ur ?? s.buyer.name} صاحب</span>
+              <span className="text-lg text-ink">
+                {s.listing.crop_info.name_ur} · {s.buyer.name_ur ?? s.buyer.name} صاحب
+              </span>
               <span dir="ltr" className="text-xl font-semibold tabular-nums text-ink">
                 {s.final_amount != null ? formatRsPK(s.final_amount) : ''}
               </span>

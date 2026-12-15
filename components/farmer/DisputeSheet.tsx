@@ -6,17 +6,31 @@ import { uploadEvidence } from '@/app/actions/evidence';
 import { farmerDispute } from '@/app/actions/saudas';
 import { CameraCapture } from '@/components/media/CameraCapture';
 import { playUrl, schedule } from '@/components/voice/player';
-import type { Grade } from '@/lib/types';
+import { criteriaOf, gradeMeaningUr } from '@/lib/grading';
+import { GRADES, type CropLite, type Grade, type Grading } from '@/lib/types';
 import { clipUrl } from '@/lib/voice/clips';
 import { BigButton } from './BigButton';
 import { GradeCard } from './GradeCard';
 import { PromptHeading } from './PromptHeading';
 import { useFarmerAction } from './useFarmerAction';
 
-const REASONS = ['آلو بڑے ہیں', 'داغ کم ہیں', 'وزن غلط ہے'];
-const GRADES: Grade[] = ['A', 'B', 'C'];
+const WEIGHT_WRONG = 'وزن غلط ہے';
 
-export function DisputeSheet({ open, saudaId, onClose }: { open: boolean; saudaId: string; onClose: () => void }) {
+export function DisputeSheet({
+  open,
+  saudaId,
+  crop,
+  grading,
+  onClose,
+}: {
+  open: boolean;
+  saudaId: string;
+  crop?: CropLite; // listing.crop_info, for the grade pictures
+  grading: Grading | null; // the listing's profile: grade meanings and the qualities he can point at
+  onClose: () => void;
+}) {
+  // Reason chips: the qualities this crop is graded on (from its profile), plus the weight. The reviewer reads them.
+  const REASONS = [...(grading ? criteriaOf(grading, 'farmer').map((c) => c.attribute.label_ur) : []), WEIGHT_WRONG];
   const { busy, act } = useFarmerAction();
   const [grade, setGrade] = useState<Grade | null>(null);
   const [reasons, setReasons] = useState<string[]>([]);
@@ -52,7 +66,7 @@ export function DisputeSheet({ open, saudaId, onClose }: { open: boolean; saudaI
         <span className="mx-auto h-1.5 w-12 shrink-0 rounded-full bg-line-strong" aria-hidden />
         <PromptHeading clip="dispute_grade_ask" autoPlay size="md" />
         {GRADES.map((g) => (
-          <GradeCard key={g} grade={g} selected={grade === g} onSelect={() => setGrade(g)} />
+          <GradeCard key={g} grade={g} crop={crop} meaning={gradeMeaningUr(grading, g)} selected={grade === g} onSelect={() => setGrade(g)} />
         ))}
         <div className="flex flex-wrap gap-2">
           {REASONS.map((r) => (
@@ -69,7 +83,7 @@ export function DisputeSheet({ open, saudaId, onClose }: { open: boolean; saudaI
             </button>
           ))}
         </div>
-        <CameraCapture hint="اپنے آلو کی تصویر لیں" onCapture={(file, coords) => setPhoto({ file, coords })} />
+        <CameraCapture hint="اپنی فصل کی تصویر لیں" onCapture={(file, coords) => setPhoto({ file, coords })} />
         <BigButton variant="stop" icon={<Check strokeWidth={2.5} aria-hidden />} busy={busy || uploading} disabled={!grade} onClick={submit}>
           گریڈ غلط ہے
         </BigButton>

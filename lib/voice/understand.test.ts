@@ -1,39 +1,69 @@
-// Pakka Sauda: tests for lib/voice/understand.ts (crop and quality from the farmer's own words).
+// Pakka Sauda: tests for lib/voice/understand.ts (crop and quality values from the farmer's own words).
+// The words come from the catalogue and the attribute library (fixtures mirror the database seed).
 import { describe, expect, it } from 'vitest';
-import { matchCrop, readQuality } from './understand';
+import { crops, gradings } from '../fixtures';
+import { evaluate } from '../grading';
+import { matchCrop, readQualityValues } from './understand';
 
 describe('matchCrop', () => {
   it.each([
     ['آلو', 'potato'],
     ['میں آلو بیچنا چاہتا ہوں', 'potato'],
     ['aloo bechne hain', 'potato'],
-    ['گندم', 'other'],
-    ['pyaz', 'other'],
+    ['گندم', 'wheat'],
+    ['ہمیں کنک بیچنی ہے', 'wheat'],
+    ['pyaz', 'onion'],
+    ['چاول۔', 'rice'],
+    ['کپاس کی پھٹی', 'cotton'],
+    ['گنا', 'sugarcane'],
+    ['آم بیچنے ہیں', 'mango'],
+    ['Tomatoes', 'tomato'],
+    ['گندم اور آلو', 'wheat'], // first crop named wins
     ['جی ہاں', null],
-    ['آمدنی اچھی ہے', null],
-  ])('%s -> %s', (t, want) => expect(matchCrop(t)).toBe(want));
+    ['آمدنی اچھی ہے', null], // آم must not match inside آمدنی
+    ['گناہ', null], // گنا must not match inside گناہ
+  ])('%s -> %s', (t, want) => expect(matchCrop(t, crops)).toBe(want));
+
+  it('finds a crop an admin added, with no code change', () => {
+    const banana = { id: 'banana', keywords: ['کیلا', 'کیلے', 'kela'] };
+    expect(matchCrop('کیلے بیچنے ہیں', [...crops, banana])).toBe('banana');
+    expect(matchCrop('کیلے بیچنے ہیں', crops)).toBeNull();
+  });
 });
 
-describe('readQuality', () => {
+describe('readQualityValues + evaluate', () => {
+  const grade = (crop: string, t: string) => {
+    const g = gradings[crop];
+    return evaluate(g, readQualityValues(t, g.attributes), 'farmer').grade;
+  };
   it.each([
-    ['آلو بڑے ہیں، سخت ہیں اور کوئی داغ نہیں', 'A'],
-    ['بڑے اور صاف آلو', 'A'],
-    ['bare aur saaf hain', 'A'],
-    ['درمیانے ہیں', 'B'],
-    ['بڑے ہیں لیکن تھوڑے داغ ہیں', 'B'],
-    ['کچھ داغ ہیں', 'B'],
-    ['چھوٹے آلو ہیں', 'C'],
-    ['بڑے ہیں مگر زیادہ داغ ہیں', 'C'],
-    ['کچھ آلو کٹے ہوئے ہیں', 'C'],
-    ['نرم ہو گئے ہیں', 'C'],
-    ['کوئی داغ ہے', 'B'],
-  ])('%s -> %s', (t, want) => expect(readQuality(t).grade).toBe(want));
+    ['potato', 'آلو بڑے ہیں، سخت ہیں اور کوئی داغ نہیں', 'A'],
+    ['potato', 'بڑے اور صاف آلو', 'A'],
+    ['potato', 'bare aur saaf hain', 'A'],
+    ['potato', 'درمیانے ہیں', 'B'],
+    ['potato', 'بڑے ہیں لیکن تھوڑے داغ ہیں', 'B'],
+    ['potato', 'کچھ داغ ہیں', 'B'],
+    ['potato', 'کوئی داغ ہے', 'B'],
+    ['potato', 'چھوٹے آلو ہیں', 'C'],
+    ['potato', 'بڑے ہیں مگر زیادہ داغ ہیں', 'C'],
+    ['potato', 'کچھ آلو کٹے ہوئے ہیں', 'C'],
+    ['potato', 'نرم ہو گئے ہیں', 'C'],
+    ['wheat', 'دانہ بڑا اور سوکھا ہے', 'A'],
+    ['wheat', 'گندم میں نمی ہے', 'C'],
+    ['wheat', 'گیلی ہے', 'C'],
+  ])('%s: %s -> %s', (crop, t, want) => expect(grade(crop, t)).toBe(want));
 
   it('returns no suggestion when nothing is understood', () => {
-    expect(readQuality('پتہ نہیں').grade).toBeNull();
+    expect(grade('potato', 'پتہ نہیں')).toBeNull();
   });
 
-  it('reports what it heard', () => {
-    expect(readQuality('بڑے سخت آلو، کوئی داغ نہیں')).toEqual({ grade: 'A', size: 'large', marks: 'none', firmness: 'firm' });
+  it('reports what it heard; the longest keyword wins', () => {
+    expect(readQualityValues('بڑے سخت آلو، کوئی داغ نہیں', gradings.potato.attributes)).toEqual({ size: 'large', firmness: 'firm', marks: 'none' });
+    expect(readQualityValues('کیڑا نہیں ہے', gradings.potato.attributes)).toEqual({ decay: 'none' });
+  });
+
+  it('only listens for the attributes of the crop’s own profile', () => {
+    expect(readQualityValues('سوکھا ہے', gradings.potato.attributes)).toEqual({});
+    expect(readQualityValues('سوکھا ہے', gradings.wheat.attributes)).toEqual({ dryness: 'dry' });
   });
 });

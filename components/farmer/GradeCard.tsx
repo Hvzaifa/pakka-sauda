@@ -1,19 +1,28 @@
 'use client';
-// Pakka Sauda: a grade picture card (photo if present, else a flat illustration) with a one-line Urdu label. Owner: B.
+// Pakka Sauda: a grade picture card (photo if present, else a flat illustration of the crop) with a one-line Urdu
+// meaning. The meaning is not written here: it comes from the crop's grading profile (gradeMeaningUr in
+// lib/grading.ts), so grade A for wheat and grade A for tomatoes can mean different things. Owner: B.
 import { Check } from 'lucide-react';
 import { useState } from 'react';
-import type { Grade } from '@/lib/types';
-import { PotatoArt } from './PotatoArt';
+import type { CropLite, Grade } from '@/lib/types';
+import { CropArt } from './CropArt';
 
-export const GRADE_LABEL_UR: Record<Grade, string> = {
-  A: 'بڑے، سخت، بہت کم داغ',
-  B: 'درمیانے یا کچھ داغ',
-  C: 'چھوٹے یا زیادہ داغ',
-};
 const LETTER: Record<Grade, string> = { A: 'bg-success-soft text-success', B: 'bg-warning-soft text-warning', C: 'bg-danger-soft text-danger' };
 
-export function GradeCard({ grade, selected = false, onSelect }: { grade: Grade; selected?: boolean; onSelect?: () => void }) {
-  const [photo, setPhoto] = useState(true);
+export function GradeCard({
+  grade,
+  crop,
+  meaning,
+  selected = false,
+  onSelect,
+}: {
+  grade: Grade;
+  crop?: CropLite; // listing.crop_info; the grade photos in /img are potato photos, so other crops use the illustration
+  meaning?: string; // gradeMeaningUr(grading, grade); empty when the crop has no profile
+  selected?: boolean;
+  onSelect?: () => void;
+}) {
+  const [photo, setPhoto] = useState(crop?.id === 'potato');
   const body = (
     <>
       <span className="relative size-20 shrink-0 overflow-hidden rounded-xl">
@@ -21,14 +30,14 @@ export function GradeCard({ grade, selected = false, onSelect }: { grade: Grade;
           // eslint-disable-next-line @next/next/no-img-element
           <img src={`/img/grade-${grade.toLowerCase()}.jpg`} alt="" className="size-full object-cover" onError={() => setPhoto(false)} />
         ) : (
-          <PotatoArt kind={grade} className="size-full" />
+          <CropArt crop={crop?.id ?? 'plant'} icon={crop?.icon} grade={grade} className="size-full" />
         )}
       </span>
       <span className="flex min-w-0 flex-1 flex-col items-start gap-1">
         <span dir="ltr" className={`rounded-md px-2 py-0.5 text-lg font-bold ${LETTER[grade]}`}>
           {grade}
         </span>
-        <span className="text-lg leading-[1.9] text-ink">{GRADE_LABEL_UR[grade]}</span>
+        {meaning ? <span className="text-lg leading-[1.9] text-ink">{meaning}</span> : null}
       </span>
       {onSelect ? (
         <span

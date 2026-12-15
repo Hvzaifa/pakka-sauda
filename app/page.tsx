@@ -17,7 +17,7 @@ const GROUPS: Array<{ role: Role; title: string; blurb: string; icon: ReactNode;
   { role: 'admin', title: 'I’m a reviewer', blurb: 'Help both sides reach a fair resolution.', icon: <ShieldCheck />, number: '03' },
 ];
 const STEPS = [
-  { icon: Mic, title: 'Say what you’re selling', text: 'Farmers list their potatoes with guided Urdu voice prompts.' },
+  { icon: Mic, title: 'Say what you’re selling', text: 'Farmers list any crop, from wheat to mangoes, with guided Urdu voice prompts.' },
   { icon: Handshake, title: 'Agree before collection', text: 'Compare bids and lock in a price for each grade.' },
   { icon: Truck, title: 'Weigh. Confirm. Settle.', text: 'The final amount follows the weight and agreed grade price.' },
 ];
@@ -45,7 +45,7 @@ export default async function ChooseUserPage() {
       <main id="main-content" className="mx-auto max-w-7xl px-5 sm:px-8">
         <section className="grid items-center gap-10 py-10 lg:grid-cols-[1.05fr_1fr] lg:gap-12 lg:py-16" aria-labelledby="hero-title">
           <div className="flex flex-col items-start">
-            <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand/15 bg-brand-soft px-3.5 py-2 text-xs font-semibold tracking-wide text-brand"><Sprout className="size-4 shrink-0" aria-hidden /> FROM OKARA’S FIELDS TO LAHORE’S BUYERS</span>
+            <span className="mb-6 inline-flex items-center gap-2 rounded-full border border-brand/15 bg-brand-soft px-3.5 py-2 text-xs font-semibold tracking-wide text-brand"><Sprout className="size-4 shrink-0" aria-hidden /> FROM PUNJAB’S FIELDS TO CITY BUYERS</span>
             <h1 id="hero-title" className="hero-title max-w-xl text-5xl leading-[1.08] tracking-[-0.055em] text-ink sm:text-6xl lg:text-7xl">A good harvest.<br />A <span className="text-brand">better deal.</span></h1>
             <p className="mt-6 max-w-md text-base leading-relaxed text-ink-muted sm:text-lg">Connect farmers and wholesalers through Urdu voice. Agree on the terms before the truck arrives, and trade with clarity.</p>
             <div className="mt-8 flex flex-wrap items-center gap-4">
@@ -93,7 +93,7 @@ export default async function ChooseUserPage() {
           </div>
         </section>
       </main>
-      <footer className="border-t border-line bg-surface/60"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-7 text-xs text-ink-muted sm:px-8"><span className="flex items-center gap-2"><Sprout className="size-4 text-brand" aria-hidden />Pakka Sauda · Harvest deals, clearly agreed.</span><span>All prices ILLUSTRATIVE unless marked AMIS.</span></div></footer>
+      <footer className="border-t border-line bg-surface/60"><div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-4 px-5 py-7 text-xs text-ink-muted sm:px-8"><span className="flex items-center gap-2"><Sprout className="size-4 text-brand" aria-hidden />Pakka Sauda · Harvest deals, clearly agreed.</span><span>Reference prices are ILLUSTRATIVE unless they name an official source and date.</span></div></footer>
     </div>
   );
 }

@@ -2,13 +2,16 @@
 // Every function queries Supabase via db(). SIGNATURES ARE FROZEN (contracts-v1): do not change them.
 // numeric columns are coerced to numbers here (mapListing / mapBid / mapSauda) so the rest of the app sees numbers.
 import 'server-only';
+import { cache } from 'react';
 import type {
-  AdminStats, Bid, BidView, Evidence, Grade, Listing, ListingView, Profile, ProfileLite, ReferencePrice, Sauda,
-  SaudaEvent, SaudaStatus, SaudaTerms, SaudaView,
+  AdminStats, Bid, BidView, Crop, CropLite, Evidence, Grade, Grading, GradingProfile, Listing, ListingView, Profile,
+  ProfileLite, QualityAttribute, QualityValue, ReferencePrice, Sauda, SaudaEvent, SaudaStatus, SaudaTerms, SaudaView,
 } from './types';
+import { cropLite } from './crops';
 import { db, toNum, toNumOrNull } from './db';
 
 export interface ListingFilters {
+  crop?: string;
   district?: string;
   grade?: Grade;
   readyBy?: string; // ISO date: listings whose ready_from <= readyBy
@@ -22,13 +25,20 @@ const SAUDA_SELECT = `*, farmer:profiles!saudas_farmer_id_fkey(${LITE}), buyer:p
 type Row = Record<string, unknown>;
 
 function check<T>(res: { data: T | null; error: { message: string } | null }): T {
+  if (res.error && /crops|quality_attributes|grading_profiles|grading_criteria|grading_profile_id|quality_values|suggested_grade/.test(res.error.message)) {
+    throw new Error(`DB_PATCH_MISSING: run supabase/patches/001_crops_and_grading.sql in the Supabase SQL editor (${res.error.message})`);
+  }
   if (res.error) throw new Error(`DB_ERROR:${res.error.message}`);
   return res.data as T;
 }
 
-function mapListing(r: Row): Listing {
+function mapListing(r: Row, crops: readonly CropLite[]): Listing {
   return {
     ...(r as unknown as Listing),
+    crop_info: cropLite(crops, r.crop as string),
+    grading_profile_id: toNumOrNull(r.grading_profile_id),
+    quality_values: (r.quality_values as Listing['quality_values']) ?? null,
+    suggested_grade: (r.suggested_grade as Grade | null) ?? null,
     qty_low_kg: toNum(r.qty_low_kg),
     qty_high_kg: toNum(r.qty_high_kg),
     min_price_per_kg: toNum(r.min_price_per_kg),
@@ -65,18 +75,100 @@ function mapSauda(r: Row): Sauda {
   };
 }
 
-const mapBidView = (r: Row): BidView => ({
+const mapBidView = (r: Row, crops: readonly CropLite[]): BidView => ({
   ...mapBid(r),
   buyer: r.buyer as ProfileLite,
-  listing: mapListing(r.listing as Row),
+  listing: mapListing(r.listing as Row, crops),
 });
 
-const mapSaudaView = (r: Row): SaudaView => ({
+const mapSaudaView = (r: Row, crops: readonly CropLite[]): SaudaView => ({
   ...mapSauda(r),
   farmer: r.farmer as ProfileLite,
   buyer: r.buyer as ProfileLite,
-  listing: mapListing(r.listing as Row),
+  listing: mapListing(r.listing as Row, crops),
 });
+
+// ---- Crop catalogue and grading profiles ----
+
+/** The whole crop catalogue (inactive crops too, so old listings keep their names), by English name.
+ *  Cached per request: every listing query joins names from it. */
+export const getCrops = cache(async (): Promise<Crop[]> => {
+  return check(await db().from('crops').select('*').order('name_en')) as Crop[];
+});
+
+/** The shared quality-attribute library. */
+export const getQualityAttributes = cache(async (): Promise<QualityAttribute[]> => {
+  const rows = check(await db().from('quality_attributes').select('*').order('created_at').order('key')) as Row[];
+  return rows.map((r) => ({
+    ...(r as unknown as QualityAttribute),
+    min_value: toNumOrNull(r.min_value),
+    max_value: toNumOrNull(r.max_value),
+    options: Array.isArray(r.options) ? (r.options as QualityAttribute['options']) : [],
+  }));
+});
+
+const PROFILE_SELECT = '*, criteria:grading_criteria(*)';
+const limitValue = (v: unknown): QualityValue | null => (typeof v === 'number' || typeof v === 'string' ? v : null);
+
+function mapProfile(r: Row): GradingProfile {
+  const criteria = [...((r.criteria as Row[] | null) ?? [])].sort((a, b) => toNum(a.sort) - toNum(b.sort));
+  return {
+    id: toNum(r.id),
+    crop_id: r.crop_id as string,
+    version: toNum(r.version),
+    kind: r.kind as GradingProfile['kind'],
+    illustrative: Boolean(r.illustrative),
+    standard_name: (r.standard_name as string | null) ?? null,
+    source: (r.source as string | null) ?? null,
+    effective_date: (r.effective_date as string | null) ?? null,
+    notes: (r.notes as string | null) ?? null,
+    is_current: Boolean(r.is_current),
+    created_at: r.created_at as string,
+    criteria: criteria.map((c) => ({
+      attribute_key: c.attribute_key as string,
+      required: Boolean(c.required),
+      limits: { A: limitValue(c.limit_a), B: limitValue(c.limit_b), C: limitValue(c.limit_c) },
+    })),
+  };
+}
+
+async function withAttributes(profile: GradingProfile): Promise<Grading> {
+  const keys = new Set(profile.criteria.map((c) => c.attribute_key));
+  const order = profile.criteria.map((c) => c.attribute_key);
+  const attributes = (await getQualityAttributes()).filter((a) => keys.has(a.key)).sort((a, b) => order.indexOf(a.key) - order.indexOf(b.key));
+  return { profile, attributes };
+}
+
+/** Every profile version ever published (history included), newest version first per crop. */
+export async function getGradingProfiles(): Promise<GradingProfile[]> {
+  const rows = check(await db().from('grading_profiles').select(PROFILE_SELECT).order('crop_id').order('version', { ascending: false })) as Row[];
+  return rows.map(mapProfile);
+}
+/** The current profile of every crop that has one, keyed by crop id. */
+export async function getCurrentGradings(): Promise<Record<string, Grading>> {
+  const rows = check(await db().from('grading_profiles').select(PROFILE_SELECT).eq('is_current', true)) as Row[];
+  const out: Record<string, Grading> = {};
+  for (const r of rows) {
+    const g = await withAttributes(mapProfile(r));
+    out[g.profile.crop_id] = g;
+  }
+  return out;
+}
+export async function getCurrentGrading(cropId: string): Promise<Grading | null> {
+  const row = check(
+    await db().from('grading_profiles').select(PROFILE_SELECT).eq('crop_id', cropId).eq('is_current', true).maybeSingle(),
+  ) as Row | null;
+  return row ? withAttributes(mapProfile(row)) : null;
+}
+/** One profile version (current or historical). */
+export async function getGrading(profileId: number): Promise<Grading | null> {
+  const row = check(await db().from('grading_profiles').select(PROFILE_SELECT).eq('id', profileId).maybeSingle()) as Row | null;
+  return row ? withAttributes(mapProfile(row)) : null;
+}
+/** The version a listing was graded against. Listings made before grading existed use the crop's current profile. */
+export async function getGradingForListing(l: Pick<Listing, 'crop' | 'grading_profile_id'>): Promise<Grading | null> {
+  return l.grading_profile_id != null ? getGrading(l.grading_profile_id) : getCurrentGrading(l.crop);
+}
 
 /** Pending bid count per listing, in one query. */
 async function pendingBidCounts(listingIds: string[]): Promise<Record<string, number>> {
@@ -88,8 +180,8 @@ async function pendingBidCounts(listingIds: string[]): Promise<Record<string, nu
 }
 
 async function toListingViews(rows: Row[]): Promise<ListingView[]> {
-  const counts = await pendingBidCounts(rows.map((r) => r.id as string));
-  return rows.map((r) => ({ ...mapListing(r), farmer: r.farmer as ProfileLite, bid_count: counts[r.id as string] ?? 0 }));
+  const [counts, crops] = await Promise.all([pendingBidCounts(rows.map((r) => r.id as string)), getCrops()]);
+  return rows.map((r) => ({ ...mapListing(r, crops), farmer: r.farmer as ProfileLite, bid_count: counts[r.id as string] ?? 0 }));
 }
 
 const ROLE_ORDER: Record<Profile['role'], number> = { farmer: 0, wholesaler: 1, admin: 2 };
@@ -104,8 +196,12 @@ export async function getProfile(id: string): Promise<Profile | null> {
 export async function getWholesalers(): Promise<Profile[]> {
   return check(await db().from('profiles').select('*').eq('role', 'wholesaler').order('id')) as Profile[];
 }
-export async function getReferencePrices(): Promise<ReferencePrice[]> {
-  const rows = check(await db().from('reference_prices').select('*').order('id')) as Row[];
+/** Reference prices, optionally for one crop. Every row ever entered; use latestReferencePrices / pickReference
+ *  from lib/crops.ts to choose what to show, and cropLite(await getCrops(), p.crop) for the name. */
+export async function getReferencePrices(crop?: string): Promise<ReferencePrice[]> {
+  let q = db().from('reference_prices').select('*');
+  if (crop) q = q.eq('crop', crop);
+  const rows = check(await q.order('source_date', { ascending: false }).order('id', { ascending: false })) as Row[];
   return rows
     .map((r) => ({ ...(r as unknown as ReferencePrice), price_per_kg: toNum(r.price_per_kg), source_price: toNumOrNull(r.source_price) }))
     .sort((a, b) => (a.market === 'Lahore' ? -1 : b.market === 'Lahore' ? 1 : 0));
@@ -113,6 +209,7 @@ export async function getReferencePrices(): Promise<ReferencePrice[]> {
 /** Open listings, newest first. */
 export async function getOpenListings(filters: ListingFilters = {}): Promise<ListingView[]> {
   let q = db().from('listings').select(LISTING_SELECT).eq('status', 'open');
+  if (filters.crop) q = q.eq('crop', filters.crop);
   if (filters.district) q = q.eq('district', filters.district);
   if (filters.grade) q = q.eq('expected_grade', filters.grade);
   if (filters.readyBy) q = q.lte('ready_from', filters.readyBy);
@@ -131,38 +228,43 @@ export async function getMyListings(farmerId: string): Promise<ListingView[]> {
 }
 /** Pending bids on the farmer's OPEN listings: the F8 offers screen. Highest grade-A price first. */
 export async function getOffersForFarmer(farmerId: string): Promise<BidView[]> {
-  const rows = check(
-    await db()
+  const [res, crops] = await Promise.all([
+    db()
       .from('bids')
       .select(`*, buyer:profiles(${LITE}), listing:listings!inner(*)`)
       .eq('status', 'pending')
       .eq('listing.farmer_id', farmerId)
       .eq('listing.status', 'open'),
-  ) as Row[];
-  return rows.map(mapBidView).sort((a, b) => b.price_a - a.price_a);
+    getCrops(),
+  ]);
+  return (check(res) as Row[]).map((r) => mapBidView(r, crops)).sort((a, b) => b.price_a - a.price_a);
 }
 export async function getBidsForListing(listingId: string): Promise<BidView[]> {
-  const rows = check(
-    await db().from('bids').select(BID_SELECT).eq('listing_id', listingId).order('created_at', { ascending: false }),
-  ) as Row[];
-  return rows.map(mapBidView);
+  const [res, crops] = await Promise.all([
+    db().from('bids').select(BID_SELECT).eq('listing_id', listingId).order('created_at', { ascending: false }),
+    getCrops(),
+  ]);
+  return (check(res) as Row[]).map((r) => mapBidView(r, crops));
 }
 export async function getMyBids(wholesalerId: string): Promise<BidView[]> {
-  const rows = check(
-    await db().from('bids').select(BID_SELECT).eq('wholesaler_id', wholesalerId).order('created_at', { ascending: false }),
-  ) as Row[];
-  return rows.map(mapBidView);
+  const [res, crops] = await Promise.all([
+    db().from('bids').select(BID_SELECT).eq('wholesaler_id', wholesalerId).order('created_at', { ascending: false }),
+    getCrops(),
+  ]);
+  return (check(res) as Row[]).map((r) => mapBidView(r, crops));
 }
 /** Saudas where the user is the farmer or the buyer (admin: all). Newest first. */
 export async function getSaudasForUser(user: Profile): Promise<SaudaView[]> {
   let q = db().from('saudas').select(SAUDA_SELECT);
   if (user.role === 'farmer') q = q.eq('farmer_id', user.id);
   if (user.role === 'wholesaler') q = q.eq('wholesaler_id', user.id);
-  return (check(await q.order('created_at', { ascending: false })) as Row[]).map(mapSaudaView);
+  const [res, crops] = await Promise.all([q.order('created_at', { ascending: false }), getCrops()]);
+  return (check(res) as Row[]).map((r) => mapSaudaView(r, crops));
 }
 export async function getSauda(id: string): Promise<SaudaView | null> {
-  const row = check(await db().from('saudas').select(SAUDA_SELECT).eq('id', id).maybeSingle()) as Row | null;
-  return row ? mapSaudaView(row) : null;
+  const [res, crops] = await Promise.all([db().from('saudas').select(SAUDA_SELECT).eq('id', id).maybeSingle(), getCrops()]);
+  const row = check(res) as Row | null;
+  return row ? mapSaudaView(row, crops) : null;
 }
 /** Oldest first, for timelines. */
 export async function getSaudaEvents(saudaId: string): Promise<SaudaEvent[]> {
@@ -175,8 +277,8 @@ export async function getEvidence(saudaId: string): Promise<Evidence[]> {
   return rows.map((r) => ({ ...(r as unknown as Evidence), lat: toNumOrNull(r.lat), lng: toNumOrNull(r.lng) }));
 }
 export async function getDisputes(): Promise<SaudaView[]> {
-  const rows = check(await db().from('saudas').select(SAUDA_SELECT).eq('status', 'disputed').order('created_at')) as Row[];
-  return rows.map(mapSaudaView);
+  const [res, crops] = await Promise.all([db().from('saudas').select(SAUDA_SELECT).eq('status', 'disputed').order('created_at'), getCrops()]);
+  return (check(res) as Row[]).map((r) => mapSaudaView(r, crops));
 }
 export async function getAdminStats(): Promise<AdminStats> {
   const [saudas, profiles, active] = await Promise.all([

@@ -17,7 +17,7 @@ export interface ExtractResult {
 const LlmAnswer = z.object({ value: z.number().positive().nullable(), unit: z.enum(['kg', 'mann']).nullable() });
 
 const PROMPT = (field: ExtractField, transcript: string) => `You read numbers out of short Urdu speech transcripts from Pakistani farmers.
-The farmer was asked for the ${field === 'quantity' ? 'quantity of potatoes (kg or mann; 1 mann = 40 kg)' : 'minimum price (rupees per mann or per kg)'}.
+The farmer was asked for the ${field === 'quantity' ? 'quantity of the crop he is selling (kg or mann; 1 mann = 40 kg)' : 'minimum price (rupees per mann or per kg)'}.
 Transcript (may contain speech-recognition errors, Urdu script, Roman Urdu or digits):
 """${transcript}"""
 Reply with JSON only: {"value": <number or null>, "unit": "kg" | "mann" | null}.

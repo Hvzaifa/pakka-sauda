@@ -44,16 +44,81 @@ export interface ReferencePrice {
   crop: string;
   market: string;
   price_per_kg: number;
-  source: string; // 'AMIS Punjab' or 'ILLUSTRATIVE'
+  source: string; // e.g. 'AMIS Punjab', or 'ILLUSTRATIVE' for placeholder numbers
   source_price: number | null;
   source_unit: string;
   source_date: string;
 }
 
+// ---- Crop catalogue and grading (supabase/patches/001_crops_and_grading.sql; engine in lib/grading.ts) ----
+
+export interface Crop {
+  id: string; // lowercase slug, e.g. 'potato'; what listings.crop and reference_prices.crop store
+  name_en: string;
+  name_ur: string;
+  keywords: string[]; // whole words a farmer may say for it (Urdu, Roman Urdu, English)
+  icon: string | null; // a key of CROP_ICON_KEYS (lib/crops.ts); null = generic plant picture
+  active: boolean;
+}
+export type CropLite = Pick<Crop, 'id' | 'name_en' | 'name_ur' | 'icon'>;
+
+export interface QualityOption {
+  value: string;
+  label_en: string;
+  label_ur: string;
+  keywords: string[];
+}
+
+export interface QualityAttribute {
+  key: string;
+  label_en: string;
+  label_ur: string;
+  kind: 'choice' | 'number'; // yes/no is a choice with two options
+  unit: string | null; // number only
+  better: 'lower' | 'higher' | null; // number only
+  min_value: number | null;
+  max_value: number | null;
+  options: QualityOption[]; // choice only, BEST FIRST
+  measured_by: 'farmer' | 'inspector';
+}
+
+export type QualityValue = string | number; // a choice option value, or a number
+export type QualityValues = Record<string, QualityValue>; // attribute key -> value
+
+export interface GradingCriterion {
+  attribute_key: string;
+  required: boolean;
+  limits: Record<Grade, QualityValue | null>; // worst value each grade accepts; null = no limit
+}
+
+export type ProfileKind = 'official' | 'market' | 'custom';
+
+export interface GradingProfile {
+  id: number;
+  crop_id: string;
+  version: number;
+  kind: ProfileKind;
+  illustrative: boolean;
+  standard_name: string | null;
+  source: string | null;
+  effective_date: string | null;
+  notes: string | null;
+  is_current: boolean;
+  created_at: string;
+  criteria: GradingCriterion[]; // in display order
+}
+
+/** A profile version with the definitions of the attributes it uses: everything the engine needs. */
+export interface Grading {
+  profile: GradingProfile;
+  attributes: QualityAttribute[];
+}
+
 export interface Listing {
   id: string;
   farmer_id: string;
-  crop: string; // always 'potato' in the MVP
+  crop: string; // a crops.id
+  crop_info: CropLite; // joined in lib/queries.ts (names and picture for display)
   qty_low_kg: number;
   qty_high_kg: number;
   expected_grade: Grade;
@@ -63,6 +128,9 @@ export interface Listing {
   district: string;
   village: string | null;
   voice_transcript: string | null;
+  grading_profile_id: number | null; // profile version the farmer's answers were graded against
+  quality_values: QualityValues | null; // the farmer's own (unverified) answers
+  suggested_grade: Grade | null; // what lib/grading.ts suggested from them; expected_grade is what he chose
   status: ListingStatus;
   created_at: string;
 }
