@@ -10,8 +10,8 @@ import { requireUser } from '@/lib/session';
 
 export default async function FarmerSaudaPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const user = await requireUser('farmer');
-  const sauda = /^[0-9a-f-]{36}$/i.test(id) ? await getSauda(id) : null;
+  // User and sauda load in parallel; nothing is shown before the party check below.
+  const [user, sauda] = await Promise.all([requireUser('farmer'), /^[0-9a-f-]{36}$/i.test(id) ? getSauda(id) : null]);
   if (!sauda || sauda.farmer_id !== user.id) notFound();
   const grading = await getGradingForListing(sauda.listing); // grade meanings on F10/F11 come from this profile
 
